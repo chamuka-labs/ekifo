@@ -56,10 +56,16 @@ folded into another.
 | `epistemic_kind` | `observed`, `reported`, `inferred`, `predicted`, `intended`, `simulated` |
 
 - Each source contributes its latest eligible assertion, ordered by
-  `valid_from_us`, `record_order`, `origin_id` and `origin_seq`. In the current
-  lens, an observed or reported candidate removes inferred candidates.
-  A `conflict.resolved` event suppresses the named superseded assertions
-  while the chosen assertion remains eligible for the query.
+  `valid_from_us`, `record_order`, `origin_id` and `origin_seq`.
+- For each canonical entity and property, the latest `conflict.resolved` event
+  at or before `known_at_seq` replaces any earlier resolution. It suppresses
+  the named superseded assertions while the chosen assertion remains eligible
+  for the query. When the choice is ineligible, suppression ends.
+- Apply that suppression before the current lens's default preference for
+  observed and reported candidates. Any remaining observed or reported
+  candidate removes inferred candidates, except for the one explicitly chosen
+  by the active resolution. Its epistemic kind stays `inferred`. A new
+  assertion can reopen the conflict because suppression names specific IDs.
 - Given the remaining candidates, `value` is `Unknown` if none remain,
   `Redacted` if any is redacted, and `Known` if they agree on value and unit.
   Otherwise it is `Conflict`, with all remaining candidates and their provenance.

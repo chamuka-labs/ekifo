@@ -10,8 +10,8 @@
 4. An assertion covers `valid_at_us` when `valid_from_us <= valid_at_us < valid_to_us` (an absent end is open). A higher `record_rev` of the same source, key and part ends the earlier revision at its own `valid_from_us`, so a correction dated at or before the original replaces it.
 5. An `observed` or `reported` assertion dated after `ingested_us + clock_skew_us` is excluded.
 6. Each source contributes its covering assertion with the latest `valid_from_us`, then `record_order`, then `origin_id` and `origin_seq`.
-7. Under `current`, any observed or reported candidate removes the inferred ones.
-8. `conflict.resolved` removes the superseded assertions for as long as the chosen one still covers the query. A newer assertion reopens the conflict.
+7. Use the latest known `conflict.resolved` by journal `seq` for the canonical entity and property. This replaces the earlier resolution, including when the new decision reverses the old one. Drop the named superseded assertions only while the chosen assertion remains eligible for the query. A newer assertion can reopen the conflict.
+8. Under `current`, any remaining observed or reported candidate removes inferred candidates except the one chosen by the active resolution. An explicit choice of an inferred assertion over an observed one keeps the answer's `inferred` kind.
 9. Any redacted candidate gives `Redacted`. No candidate gives `Unknown`. Equal value and unit give `Known`, anything else `Conflict`.
 10. Freshness applies to `current` answers whose property has a TTL. It is `Stale` once `evaluated_at_us` passes `since_us`, the newest `valid_from_us` plus the TTL.
 11. Source health covers the monitored sources of the candidates. A source is `Unreachable` once `evaluated_at_us` passes `since_us`, its last `ingested_us` plus its heartbeat timeout.

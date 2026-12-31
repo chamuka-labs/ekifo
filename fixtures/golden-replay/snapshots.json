@@ -5,7 +5,9 @@
     14,
     17,
     22,
-    27
+    27,
+    39,
+    42
   ],
   "snapshots": [
     {
@@ -763,6 +765,87 @@
           "status": "NotMonitored"
         },
         "epistemic_kind": "reported"
+      }
+    },
+    {
+      "id": "later-resolution-reverses-choice",
+      "covers": [
+        "resolution-superseded"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.temperature",
+        "valid_at_us": 1900000600000000,
+        "known_at_seq": 39,
+        "evaluated_at_us": 1900000600000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 24,
+          "unit": "Cel"
+        },
+        "freshness": {
+          "status": "Fresh"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "reported"
+      }
+    },
+    {
+      "id": "observed-wins-before-explicit-choice",
+      "covers": [
+        "epistemic-separation"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.humidity",
+        "valid_at_us": 1900002640000000,
+        "known_at_seq": 41,
+        "evaluated_at_us": 1900002640000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 35,
+          "unit": "%"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "Reachable"
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "explicit-resolution-chooses-inferred",
+      "covers": [
+        "resolution-selects-inferred"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.humidity",
+        "valid_at_us": 1900002640000000,
+        "known_at_seq": 42,
+        "evaluated_at_us": 1900002640000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 48,
+          "unit": "%"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "Reachable"
+        },
+        "epistemic_kind": "inferred"
       }
     }
   ]

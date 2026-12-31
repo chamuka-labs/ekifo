@@ -361,13 +361,23 @@ function candidatesFor(events, query, vocabulary) {
   const latest = new Map();
   for (const e of live) if (!latest.has(e.source_id) || isNewer(e, latest.get(e.source_id))) latest.set(e.source_id, e);
   let found = [...latest.values()];
-  const direct = found.filter((e) => e.payload.structure.epistemic_kind !== 'inferred');
-  if ((query.lens ?? CURRENT_LENS) === CURRENT_LENS && direct.length) found = direct;
-  // A resolution holds only while the assertion it chose is itself still live.
-  const liveIds = new Set(live.map((e) => e.payload.structure.assertion_id));
-  const superseded = new Set(events.filter((e) => e.event_type === 'conflict.resolved' && liveIds.has(e.payload.structure.chosen_assertion_id))
-    .flatMap((e) => e.payload.structure.superseded_assertion_ids));
-  return found.filter((e) => !superseded.has(e.payload.structure.assertion_id));
+  const canonical = canonicalIds(events);
+  const entity = canonical(query.entity_id);
+  // The journal is ordered by seq. An ineligible choice leaves no active resolution.
+  const resolution = events.findLast((e) => {
+    const s = e.payload.structure;
+    return e.event_type === 'conflict.resolved' && s.property === query.property && canonical(s.entity_id) === entity;
+  })?.payload.structure;
+  const chosen = live.find((e) => e.payload.structure.assertion_id === resolution?.chosen_assertion_id);
+  if (chosen) {
+    const superseded = new Set(resolution.superseded_assertion_ids);
+    found = found.filter((e) => !superseded.has(e.payload.structure.assertion_id));
+  }
+  const isDirect = (e) => DIRECT_KINDS.includes(e.payload.structure.epistemic_kind);
+  if ((query.lens ?? CURRENT_LENS) === CURRENT_LENS && found.some(isDirect)) {
+    found = found.filter((e) => e === chosen || isDirect(e));
+  }
+  return found;
 }
 
 function valueAxis(found) {
@@ -442,7 +452,8 @@ const REQUIRED_COVERS = {
   'mini-lab': ['stale', 'conflict', 'gap', 'status-revert'],
   'small-farm': ['stale', 'conflict', 'gap', 'epistemic-separation'],
   'golden-replay': ['GEN-01', 'GEN-02', 'GEN-03', 'GEN-04', 'status-revert', 'epistemic-separation',
-    'conflict', 'conflict-resolved', 'conflict-reopened', 'redaction', 'alias', 'clock-skew', 'correction', 'resolution-lifted'],
+    'conflict', 'conflict-resolved', 'conflict-reopened', 'redaction', 'alias', 'clock-skew', 'correction', 'resolution-lifted',
+    'resolution-superseded', 'resolution-selects-inferred'],
 };
 
 function checkCoverage(world, events, snapshots, vocabulary) {
