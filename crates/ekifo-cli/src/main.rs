@@ -1,0 +1,256 @@
+#![forbid(unsafe_code)]
+//! The `ekifo` command.
+
+mod args;
+mod render;
+
+use std::error::Error;
+use std::fs::{self, OpenOptions};
+use std::io::{self, ErrorKind, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use args::{Args, Command, Coordinates, DiffRange};
+use clap::Parser;
+use ekifo_core::{At, Lens, Limits, World, diff, radar};
+use ekifo_store::{Store, parse_events};
+use serde::Serialize;
+use serde_json::json;
+
+const DEMO_NAME: &str = "mini-lab";
+const DEMO_EVENTS: &str = include_str!("../../../fixtures/mini-lab/events.ndjson");
+const STANDARD_STREAM: &str = "-";
+
+type Outcome = Result<String, Box<dyn Error>>;
+
+fn main() -> ExitCode {
+    let args = Args::parse();
+    let result = run(&args).and_then(|output| Ok(print(&output)?));
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("error: {}", render::clean(&error.to_string()));
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn print(output: &str) -> io::Result<()> {
+    match io::stdout().lock().write_all(output.as_bytes()) {
+        // The reader has seen enough, as in `ekifo radar | head`.
+        Err(error) if error.kind() == ErrorKind::BrokenPipe => Ok(()),
+        result => result,
+    }
+}
+
+fn run(args: &Args) -> Outcome {
+    let db = &args.db;
+    match &args.command {
+        Command::Init { demo, name } => init(args, *demo, name.as_deref()),
+        Command::World { entity, depth, at } => {
+            let store = Store::open(db)?;
+            let at = coordinates(store.world(), at)?;
+            match entity {
+                Some(entity) => neighborhood(args, &store, at, entity, *depth),
+                None => overview(args, &store, at),
+            }
+        }
+        Command::Radar { at } => {
+            let store = Store::open(db)?;
+            let at = coordinates(store.world(), at)?;
+            let items = radar(&store.world().view(at));
+            let json = json!({ "at": at, "items": items });
+            show(args, &json, || render::radar(at, &items))
+        }
+        Command::Diff { range } => {
+            let store = Store::open(db)?;
+            let (before, after) = positions(store.world(), range)?;
+            let world = store.world();
+            let changes = diff(&world.view(before), &world.view(after));
+            let json = json!({ "from": before, "to": after, "changes": changes });
+            show(args, &json, || render::diff(before, after, &changes))
+        }
+        Command::Replay => {
+            let replayed = Store::open(db)?.replay()?;
+            let json = json!({
+                "events": replayed.events,
+                "assertion_versions": replayed.versions,
+                "head": replayed.head,
+                "journal_hash": replayed.journal_hash,
+                "projections_repaired": replayed.repaired,
+            });
+            show(args, &json, || render::replayed(&replayed))
+        }
+        Command::Export { file } => export(args, file),
+        Command::Import { file } => import(args, file),
+    }
+}
+
+fn show(args: &Args, json: &impl Serialize, text: impl FnOnce() -> String) -> Outcome {
+    if args.json {
+        return Ok(serde_json::to_string_pretty(json)? + "\n");
+    }
+    Ok(text())
+}
+
+fn init(args: &Args, demo: bool, name: Option<&str>) -> Outcome {
+    create_parent(&args.db)?;
+    let store = if demo {
+        let events = parse_events(DEMO_EVENTS)?;
+        Store::create_with(&args.db, name.unwrap_or(DEMO_NAME), events)
+    } else {
+        Store::create(&args.db, name.unwrap_or("world"))
+    };
+    created(
+        args,
+        &store.map_err(|error| describe_taken(error, &args.db))?,
+    )
+}
+
+fn import(args: &Args, file: &Path) -> Outcome {
+    let bundle = read_input(file)?;
+    create_parent(&args.db)?;
+    let store = Store::import(&args.db, &bundle);
+    created(
+        args,
+        &store.map_err(|error| describe_taken(error, &args.db))?,
+    )
+}
+
+fn created(args: &Args, store: &Store) -> Outcome {
+    let world = store.world();
+    let json = json!({
+        "db": args.db,
+        "name": store.name(),
+        "events": world.events().len(),
+        "entities": world.entities().len(),
+    });
+    show(args, &json, || render::created(&args.db, store))
+}
+
+fn export(args: &Args, file: &Path) -> Outcome {
+    let bundle = Store::open(&args.db)?.export()?;
+    if file == Path::new(STANDARD_STREAM) {
+        return Ok(bundle);
+    }
+    let created = OpenOptions::new().write(true).create_new(true).open(file);
+    let mut output = created.map_err(|error| describe(&error, file))?;
+    let written = output
+        .write_all(bundle.as_bytes())
+        .and_then(|()| output.sync_all());
+    if let Err(error) = written {
+        // A cut off bundle would only be refused later, when it is needed.
+        let _ = fs::remove_file(file);
+        return Err(describe(&error, file).into());
+    }
+    // The first line is the header.
+    let events = bundle.lines().count() - 1;
+    let json = json!({ "file": file, "events": events });
+    show(args, &json, || render::exported(file, events))
+}
+
+fn overview(args: &Args, store: &Store, at: At) -> Outcome {
+    let view = store.world().view(at);
+    let json = render::overview_json(store, &view);
+    show(args, &json, || render::overview(store, &view))
+}
+
+fn neighborhood(args: &Args, store: &Store, at: At, entity: &str, depth: u32) -> Outcome {
+    let view = store.world().view(at);
+    let found = view
+        .neighborhood(entity, Lens::Current, Limits::hops(depth))
+        .ok_or_else(|| format!("entity {entity} is not known at seq {}", at.known_at_seq))?;
+    let json = json!({ "at": at, "neighborhood": found });
+    show(args, &json, || render::neighborhood(at, &found))
+}
+
+/// Without explicit coordinates a query is about now, with everything known.
+fn coordinates(world: &World, given: &Coordinates) -> Result<At, Box<dyn Error>> {
+    if let (Some(valid_at_us), Some(known_at_seq), Some(evaluated_at_us)) =
+        (given.valid_at, given.known_at, given.evaluated_at)
+    {
+        check_position(world, known_at_seq)?;
+        return Ok(At {
+            valid_at_us,
+            known_at_seq,
+            evaluated_at_us,
+        });
+    }
+    let now_us = present(world)?;
+    Ok(At {
+        valid_at_us: now_us,
+        known_at_seq: world.head(),
+        evaluated_at_us: now_us,
+    })
+}
+
+fn positions(world: &World, range: &DiffRange) -> Result<(At, At), Box<dyn Error>> {
+    let to = range.to.unwrap_or(world.head());
+    let from = range.from.unwrap_or(0);
+    check_position(world, to)?;
+    if from > to {
+        return Err(format!("--from {from} is after --to {to}").into());
+    }
+    let (valid_at_us, evaluated_at_us) = match (range.valid_at, range.evaluated_at) {
+        (Some(valid), Some(evaluated)) => (valid, evaluated),
+        _ => {
+            let now_us = present(world)?;
+            (now_us, now_us)
+        }
+    };
+    let at = |known_at_seq| At {
+        valid_at_us,
+        known_at_seq,
+        evaluated_at_us,
+    };
+    Ok((at(from), at(to)))
+}
+
+fn check_position(world: &World, seq: i64) -> Result<(), String> {
+    if seq > world.head() {
+        return Err(format!("the journal ends at seq {}", world.head()));
+    }
+    Ok(())
+}
+
+// The demo journal is dated ahead of real clocks, so the present is never before the last event.
+fn present(world: &World) -> Result<i64, Box<dyn Error>> {
+    let since_epoch = SystemTime::now().duration_since(UNIX_EPOCH)?;
+    let now_us = i64::try_from(since_epoch.as_micros())?;
+    Ok(now_us.max(world.last_ingested_us()))
+}
+
+fn read_input(file: &Path) -> Result<String, String> {
+    let mut text = String::new();
+    let read = if file == Path::new(STANDARD_STREAM) {
+        io::stdin().lock().read_to_string(&mut text).map(|_| text)
+    } else {
+        fs::read_to_string(file)
+    };
+    read.map_err(|error| describe(&error, file))
+}
+
+fn create_parent(db: &Path) -> Result<(), String> {
+    let parent = db.parent().map(PathBuf::from).unwrap_or_default();
+    if parent.as_os_str().is_empty() {
+        return Ok(());
+    }
+    fs::create_dir_all(&parent).map_err(|error| describe(&error, &parent))
+}
+
+fn describe(error: &io::Error, path: &Path) -> String {
+    format!("{}: {error}", path.display())
+}
+
+fn describe_taken(error: ekifo_store::Error, db: &Path) -> Box<dyn Error> {
+    match error {
+        ekifo_store::Error::Io(error) if error.kind() == ErrorKind::AlreadyExists => format!(
+            "{} already exists. Choose another path with --db",
+            db.display()
+        )
+        .into(),
+        ekifo_store::Error::Io(error) => describe(&error, db).into(),
+        other => other.into(),
+    }
+}

@@ -591,6 +591,9 @@ const HYGIENE = {
   'local hostname': /(?<![.\w-])[a-z0-9-]+\.(local|lan|internal|home\.arpa)(?!\.?[\w-])/i,
   'home directory path': /(\/Users\/|\/home\/|[A-Z]:\\Users\\)[a-z]/i,
 };
+// TOML, Rust and shell use double brackets legitimately, as in the hygiene workflow.
+const PROSE_ONLY = new Set(['vault wikilink']);
+const PROSE_FILES = /(\.(md|txt)|(^|\/)(NOTICE|LICENSE))$/;
 const FIXTURE_FILES = /^fixtures\/(LICENSE-CC0|(mini-lab|small-farm|golden-replay)\/(events\.ndjson|snapshots\.json|candidates\.ndjson|run-manifest\.json|README\.md|artifacts\/[\w.-]+)|golden-replay\/invalid-cases\.json)$/;
 
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -603,7 +606,10 @@ function checkHygiene() {
   const files = walk(ROOT).filter((f) => f !== '.git');
   for (const file of files) {
     const text = read(file);
-    for (const [label, pattern] of Object.entries(HYGIENE)) check(!pattern.test(text), file, `contains a ${label}`);
+    for (const [label, pattern] of Object.entries(HYGIENE)) {
+      if (PROSE_ONLY.has(label) && !PROSE_FILES.test(file)) continue;
+      check(!pattern.test(text), file, `contains a ${label}`);
+    }
     if (file.startsWith('fixtures/')) check(FIXTURE_FILES.test(file), file, 'fixture file is not covered by any check');
   }
   return files.length;
