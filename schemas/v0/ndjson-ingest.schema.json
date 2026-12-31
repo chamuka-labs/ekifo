@@ -236,6 +236,29 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "source_time": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "text",
+                      "precision"
+                    ],
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "precision": {
+                        "enum": [
+                          "microsecond",
+                          "second",
+                          "minute",
+                          "hour",
+                          "day"
+                        ]
+                      }
+                    }
                   }
                 }
               },

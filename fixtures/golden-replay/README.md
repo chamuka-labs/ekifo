@@ -7,11 +7,11 @@
 1. Only events with `seq <= known_at_seq` count. A redelivered record with the same identity and `content_hash` changes nothing.
 2. Retracted assertions are dropped. `entity.aliased` makes both IDs answer as the canonical one.
 3. The `current` lens admits `observed`, `reported` and `inferred`. The `intended`, `predicted` and `simulated` lenses each admit only their own kind.
-4. An assertion covers `valid_at_us` when `valid_from_us <= valid_at_us < valid_to_us` (an absent end is open).
+4. An assertion covers `valid_at_us` when `valid_from_us <= valid_at_us < valid_to_us` (an absent end is open). A higher `record_rev` of the same source, key and part ends the earlier revision at its own `valid_from_us`, so a correction dated at or before the original replaces it.
 5. An `observed` or `reported` assertion dated after `ingested_us + clock_skew_us` is excluded.
-6. Each source contributes its covering assertion with the latest `valid_from_us`, then `record_order`, then `origin_seq`.
+6. Each source contributes its covering assertion with the latest `valid_from_us`, then `record_order`, then `origin_id` and `origin_seq`.
 7. Under `current`, any observed or reported candidate removes the inferred ones.
-8. `conflict.resolved` removes the superseded assertions. A newer assertion reopens the conflict.
+8. `conflict.resolved` removes the superseded assertions for as long as the chosen one still covers the query. A newer assertion reopens the conflict.
 9. Any redacted candidate gives `Redacted`. No candidate gives `Unknown`. Equal value and unit give `Known`, anything else `Conflict`.
 10. Freshness applies to `current` answers whose property has a TTL. It is `Stale` once `evaluated_at_us` passes `since_us`, the newest `valid_from_us` plus the TTL.
 11. Source health covers the monitored sources of the candidates. A source is `Unreachable` once `evaluated_at_us` passes `since_us`, its last `ingested_us` plus its heartbeat timeout.

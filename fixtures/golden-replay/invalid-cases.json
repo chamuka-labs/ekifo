@@ -311,6 +311,71 @@
       ]
     },
     {
+      "id": "cycle-through-alias-id",
+      "description": "The crate would contain the room under its second ID.",
+      "expect_error": "containment_cycle",
+      "records": [
+        {
+          "schema": "ekifo.ingest.v0",
+          "event_type": "relation.added",
+          "source_id": "src:planner",
+          "record_key": "invalid/via-alias-id",
+          "record_rev": 1,
+          "record_part": 0,
+          "record_order": 0,
+          "content_hash": "sha256:2eda43f788f17357cc4dc699290979a95ee78e6001f0fd558a31bccf90ccb6a5",
+          "payload": {
+            "structure": {
+              "assertion_id": "as:via-alias-id",
+              "subject_id": "01ba60d3-3800-72f5-8980-6085bedf3734",
+              "predicate": "contains",
+              "object_id": "01ba60d3-3800-7f86-8b35-55a6947054ed",
+              "epistemic_kind": "reported",
+              "quality": "good",
+              "valid_from_us": 1900003000000000,
+              "valid_to_us": 1900003600000000,
+              "derivation_inputs": []
+            },
+            "content": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "alias-loop",
+      "description": "The canonical ID cannot be aliased back.",
+      "expect_error": "invalid_alias",
+      "records": [
+        {
+          "schema": "ekifo.ingest.v0",
+          "event_type": "entity.aliased",
+          "source_id": "src:planner",
+          "record_key": "alias/loop",
+          "record_rev": 1,
+          "record_part": 0,
+          "record_order": 0,
+          "content_hash": "sha256:d13969005c3def4ebc9d6f8e1e313f345b7f6822a25d5f3333dffab2821e8b0a",
+          "payload": {
+            "structure": {
+              "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+              "canonical_entity_id": "01ba60d3-3800-7f86-8b35-55a6947054ed"
+            },
+            "content": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "monitored-without-timeout",
+      "description": "A monitored source needs a heartbeat timeout.",
+      "expect_error": "schema_violation",
+      "mutate": {
+        "origin_seq": 2,
+        "path": "payload.structure.heartbeat_timeout_us",
+        "value": null
+      }
+    },
+    {
       "id": "alias-in-journal",
       "description": "The journal stores canonical predicates only.",
       "expect_error": "unknown_predicate",

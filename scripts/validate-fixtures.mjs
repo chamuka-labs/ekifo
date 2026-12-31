@@ -136,7 +136,7 @@ function vocabularyProblems(events, vocabulary) {
     kind: [vocabulary.kinds.map((k) => k.id), 'unknown_kind'],
   };
   return events.flatMap((e) => Object.entries(known)
-    .filter(([field, [list]]) => Object.hasOwn(e.payload.structure, field) && !list.includes(e.payload.structure[field]))
+    .filter(([field, [list]]) => Object.hasOwn(e.payload?.structure ?? {}, field) && !list.includes(e.payload.structure[field]))
     .map(([field, [, code]]) => problem(code, `seq ${e.origin_seq}: ${field} ${e.payload.structure[field]}`)));
 }
 
@@ -195,9 +195,29 @@ function assertionProblems(s, entities, assertions) {
   return out;
 }
 
-function resolutionProblems(s, assertions) {
+function followAliases(aliases, id) {
+  const visited = new Set();
+  let current = id;
+  while (aliases.has(current) && !visited.has(current)) {
+    visited.add(current);
+    current = aliases.get(current);
+  }
+  return current;
+}
+
+function aliasProblems(s, entities, aliases) {
+  const [a, b] = [entities.get(s.entity_id), entities.get(s.canonical_entity_id)];
+  const loops = followAliases(aliases, s.canonical_entity_id) === s.entity_id;
+  if (!a || a !== b || aliases.has(s.entity_id) || loops) return [problem('invalid_alias', s.entity_id)];
+  aliases.set(s.entity_id, s.canonical_entity_id);
+  return [];
+}
+
+function resolutionProblems(s, assertions, aliases) {
   const ids = [s.chosen_assertion_id, ...s.superseded_assertion_ids];
-  const wrong = ids.filter((id) => assertions.get(id)?.entity_id !== s.entity_id || assertions.get(id)?.property !== s.property);
+  const entity = followAliases(aliases, s.entity_id);
+  const wrong = ids.filter((id) => !assertions.get(id)?.entity_id || followAliases(aliases, assertions.get(id).entity_id) !== entity
+    || assertions.get(id).property !== s.property);
   if (s.superseded_assertion_ids.includes(s.chosen_assertion_id)) wrong.push(s.chosen_assertion_id);
   return wrong.map((id) => problem('invalid_resolution', id));
 }
@@ -205,6 +225,7 @@ function resolutionProblems(s, assertions) {
 function referenceProblems(events, vocabulary) {
   const entities = new Map();
   const assertions = new Map();
+  const aliases = new Map();
   return events.flatMap((e) => {
     const s = e.payload.structure;
     if (e.event_type === 'entity.created') {
@@ -212,14 +233,11 @@ function referenceProblems(events, vocabulary) {
       entities.set(s.entity_id, s.kind);
       return duplicate ? [problem('duplicate_entity', s.entity_id)] : [];
     }
-    if (e.event_type === 'entity.aliased') {
-      const [a, b] = [entities.get(s.entity_id), entities.get(s.canonical_entity_id)];
-      return a && a === b && s.entity_id !== s.canonical_entity_id ? [] : [problem('invalid_alias', s.entity_id)];
-    }
+    if (e.event_type === 'entity.aliased') return aliasProblems(s, entities, aliases);
     if (e.event_type === 'assertion.retracted') {
       return assertions.has(s.target_assertion_id) ? [] : [problem('unknown_assertion', s.target_assertion_id)];
     }
-    if (e.event_type === 'conflict.resolved') return resolutionProblems(s, assertions);
+    if (e.event_type === 'conflict.resolved') return resolutionProblems(s, assertions, aliases);
     if (!isAssertion(e)) return [];
     const out = assertionProblems(s, entities, assertions);
     if (e.event_type === 'relation.added') out.push(...relationProblems(s, entities, vocabulary));
@@ -228,35 +246,60 @@ function referenceProblems(events, vocabulary) {
   });
 }
 
+const sameRecord = (a, b) => jcs([a.source_id, a.record_key, a.record_part]) === jcs([b.source_id, b.record_key, b.record_part]);
+const overlap = ([a, b], [c, d]) => [Math.max(a, c), Math.min(b, d)];
+
+// A later revision of a record ends the earlier one where the later one begins (ADR-003).
+function effectiveInterval(event, events) {
+  const [from, to] = interval(event.payload.structure);
+  const starts = events.filter((x) => isAssertion(x) && sameRecord(x, event) && x.record_rev > event.record_rev)
+    .map((x) => x.payload.structure.valid_from_us);
+  return [from, Math.min(to, ...starts)];
+}
+
 // Looks for a path back to `target` whose edges are all valid at one common instant.
-function reaches(edges, from, target, [start, end], visited) {
+function reaches(edges, from, target, window, visited) {
   if (from === target) return true;
-  return edges.filter((e) => e.subject_id === from && !visited.has(e.object_id)).some((e) => {
-    const [a, b] = interval(e);
-    const shared = [Math.max(start, a), Math.min(end, b)];
-    return shared[0] < shared[1] && reaches(edges, e.object_id, target, shared, new Set([...visited, e.object_id]));
+  return edges.filter((e) => e.from === from && !visited.has(e.to)).some((e) => {
+    const [start, end] = overlap(window, e.window);
+    return start < end && reaches(edges, e.to, target, [start, end], new Set([...visited, e.to]));
   });
 }
 
-const hasOtherParent = (a, b) => a.object_id === b.object_id && a.subject_id !== b.subject_id
-  && Math.max(a.valid_from_us, b.valid_from_us) < Math.min(interval(a)[1], interval(b)[1]);
-
-function containmentProblems(events, vocabulary) {
-  const retracted = new Set(events.filter((e) => e.event_type === 'assertion.retracted').map((e) => e.payload.structure.target_assertion_id));
-  const acyclic = new Set(vocabulary.predicates.filter((p) => p.acyclic).map((p) => p.id));
-  const graphs = new Map();
+function edgeProblems(edge, others) {
+  const peers = others.filter((e) => e.graph === edge.graph);
+  const [start, end] = edge.window;
+  if (start >= end) return [];
   const out = [];
-  for (const { event_type, payload: { structure: s } } of events) {
-    if (event_type !== 'relation.added' || !acyclic.has(s.predicate) || retracted.has(s.assertion_id)) continue;
-    const current = vocabulary.current_state_epistemic_kinds.includes(s.epistemic_kind);
-    const key = `${s.predicate}/${current ? CURRENT_LENS : s.epistemic_kind}`;
-    const edges = graphs.get(key) ?? [];
-    const code = s.predicate === 'contains' ? 'containment_cycle' : 'relation_cycle';
-    if (reaches(edges, s.object_id, s.subject_id, interval(s), new Set([s.object_id]))) out.push(problem(code, s.assertion_id));
-    if (s.predicate === 'contains' && edges.some((e) => hasOtherParent(e, s))) out.push(problem('multiple_spatial_parents', s.assertion_id));
-    graphs.set(key, [...edges, s]);
-  }
+  const code = edge.predicate === 'contains' ? 'containment_cycle' : 'relation_cycle';
+  if (reaches(peers, edge.to, edge.from, edge.window, new Set([edge.to]))) out.push(problem(code, edge.id));
+  const otherParent = (e) => e.to === edge.to && e.from !== edge.from && Math.max(start, e.window[0]) < Math.min(end, e.window[1]);
+  if (edge.predicate === 'contains' && peers.some(otherParent)) out.push(problem('multiple_spatial_parents', edge.id));
   return out;
+}
+
+// The relations in force once `history` has been journaled, with aliases followed.
+function edgesAfter(history, vocabulary) {
+  const acyclic = new Set(vocabulary.predicates.filter((p) => p.acyclic).map((p) => p.id));
+  const retracted = new Set(history.filter((e) => e.event_type === 'assertion.retracted').map((e) => e.payload.structure.target_assertion_id));
+  const canonical = canonicalIds(history);
+  const live = history.filter((e) => !retracted.has(e.payload.structure.assertion_id));
+  return live.filter((e) => e.event_type === 'relation.added' && acyclic.has(e.payload.structure.predicate)).map((e) => {
+    const s = e.payload.structure;
+    const lens = vocabulary.current_state_epistemic_kinds.includes(s.epistemic_kind) ? CURRENT_LENS : s.epistemic_kind;
+    return { id: s.assertion_id, predicate: s.predicate, graph: `${s.predicate}/${lens}`,
+      from: canonical(s.subject_id), to: canonical(s.object_id), window: effectiveInterval(e, live) };
+  });
+}
+
+// Checked event by event, as the write path sees them. A new alias rechecks every edge.
+function containmentProblems(events, vocabulary) {
+  return events.flatMap((e, i) => {
+    if (!['relation.added', 'entity.aliased'].includes(e.event_type)) return [];
+    const edges = edgesAfter(events.slice(0, i + 1), vocabulary);
+    const changed = e.event_type === 'entity.aliased' ? edges : edges.filter((x) => x.id === e.payload.structure.assertion_id);
+    return changed.flatMap((edge) => edgeProblems(edge, edges.filter((x) => x !== edge)));
+  });
 }
 
 function journalProblems(events, vocabulary) {
@@ -279,15 +322,17 @@ function knownEvents(events, knownAtSeq) {
   return [...unique.values()].sort((a, b) => a.seq - b.seq);
 }
 
-// Peer-independent order within one source: valid time, then record_order, then origin position (ADR-004).
-const isNewer = (a, b) => [a.payload.structure.valid_from_us - b.payload.structure.valid_from_us,
-  a.record_order - b.record_order, a.origin_seq - b.origin_seq].find((d) => d !== 0) > 0;
+// Peer-independent order within one source: valid time, record_order, then origin (ADR-004).
+function isNewer(a, b) {
+  const byTime = a.payload.structure.valid_from_us - b.payload.structure.valid_from_us;
+  const byOrder = byTime || a.record_order - b.record_order;
+  return (byOrder || a.origin_id.localeCompare(b.origin_id) || a.origin_seq - b.origin_seq) > 0;
+}
 
 function canonicalIds(events) {
   const aliases = new Map(events.filter((e) => e.event_type === 'entity.aliased')
     .map((e) => [e.payload.structure.entity_id, e.payload.structure.canonical_entity_id]));
-  const follow = (id, visited = new Set()) => aliases.has(id) && !visited.has(id) ? follow(aliases.get(id), visited.add(id)) : id;
-  return follow;
+  return (id) => followAliases(aliases, id);
 }
 
 function fromTheFuture(events, e) {
@@ -296,26 +341,32 @@ function fromTheFuture(events, e) {
   return skew !== undefined && DIRECT_KINDS.includes(s.epistemic_kind) && s.valid_from_us > e.ingested_us + skew;
 }
 
-function candidatesFor(events, query, vocabulary) {
+// Assertions about the queried property that hold at valid_at_us, before any choice between them.
+function liveAssertions(events, query, vocabulary) {
   const lens = query.lens ?? CURRENT_LENS;
   const admitted = lens === CURRENT_LENS ? vocabulary.current_state_epistemic_kinds : [lens];
-  const ofType = (type) => events.filter((e) => e.event_type === type).map((e) => e.payload.structure);
-  const retracted = new Set(ofType('assertion.retracted').map((s) => s.target_assertion_id));
+  const retracted = new Set(events.filter((e) => e.event_type === 'assertion.retracted').map((e) => e.payload.structure.target_assertion_id));
   const canonical = canonicalIds(events);
-  const latest = new Map();
-  for (const e of events) {
+  const usable = events.filter((e) => isAssertion(e) && !retracted.has(e.payload.structure.assertion_id) && !fromTheFuture(events, e));
+  return usable.filter((e) => {
     const s = e.payload.structure;
-    if (!isAssertion(e) || !s.property || canonical(s.entity_id) !== canonical(query.entity_id) || s.property !== query.property) continue;
-    if (fromTheFuture(events, e)) continue;
-    const [from, to] = interval(s);
-    if (retracted.has(s.assertion_id) || !admitted.includes(s.epistemic_kind) || query.valid_at_us < from || query.valid_at_us >= to) continue;
-    const best = latest.get(e.source_id);
-    if (!best || isNewer(e, best)) latest.set(e.source_id, e);
-  }
+    if (!s.property || s.property !== query.property || canonical(s.entity_id) !== canonical(query.entity_id)) return false;
+    const [from, to] = effectiveInterval(e, usable);
+    return admitted.includes(s.epistemic_kind) && query.valid_at_us >= from && query.valid_at_us < to;
+  });
+}
+
+function candidatesFor(events, query, vocabulary) {
+  const live = liveAssertions(events, query, vocabulary);
+  const latest = new Map();
+  for (const e of live) if (!latest.has(e.source_id) || isNewer(e, latest.get(e.source_id))) latest.set(e.source_id, e);
   let found = [...latest.values()];
   const direct = found.filter((e) => e.payload.structure.epistemic_kind !== 'inferred');
-  if (lens === CURRENT_LENS && direct.length) found = direct;
-  const superseded = new Set(ofType('conflict.resolved').flatMap((s) => s.superseded_assertion_ids));
+  if ((query.lens ?? CURRENT_LENS) === CURRENT_LENS && direct.length) found = direct;
+  // A resolution holds only while the assertion it chose is itself still live.
+  const liveIds = new Set(live.map((e) => e.payload.structure.assertion_id));
+  const superseded = new Set(events.filter((e) => e.event_type === 'conflict.resolved' && liveIds.has(e.payload.structure.chosen_assertion_id))
+    .flatMap((e) => e.payload.structure.superseded_assertion_ids));
   return found.filter((e) => !superseded.has(e.payload.structure.assertion_id));
 }
 
@@ -391,7 +442,7 @@ const REQUIRED_COVERS = {
   'mini-lab': ['stale', 'conflict', 'gap', 'status-revert'],
   'small-farm': ['stale', 'conflict', 'gap', 'epistemic-separation'],
   'golden-replay': ['GEN-01', 'GEN-02', 'GEN-03', 'GEN-04', 'status-revert', 'epistemic-separation',
-    'conflict', 'conflict-resolved', 'conflict-reopened', 'redaction', 'alias', 'clock-skew'],
+    'conflict', 'conflict-resolved', 'conflict-reopened', 'redaction', 'alias', 'clock-skew', 'correction', 'resolution-lifted'],
 };
 
 function checkCoverage(world, events, snapshots, vocabulary) {
@@ -400,7 +451,7 @@ function checkCoverage(world, events, snapshots, vocabulary) {
     check(tagged.length && (!COVERAGE[name] || tagged.some(COVERAGE[name])), world, `no snapshot demonstrates ${name}`);
   }
   const people = events.filter((e) => e.payload.structure.kind === 'person.actor');
-  check(people.every((e) => e.payload.content.name.startsWith('Synthetic ')), world, 'person names must start with "Synthetic "');
+  check(people.every((e) => !e.payload.content || e.payload.content.name.startsWith('Synthetic ')), world, 'person names must start with "Synthetic "');
   const history = new Map();
   for (const e of events.filter((x) => x.event_type === 'component.set' && x.payload.content)) {
     const key = `${e.payload.structure.entity_id} ${e.payload.structure.property}`;

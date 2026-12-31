@@ -443,6 +443,114 @@
       }
     },
     {
+      "id": "before-correction",
+      "covers": [
+        "correction"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.co_level",
+        "valid_at_us": 1900002400000000,
+        "known_at_seq": 33,
+        "evaluated_at_us": 1900002400000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 5,
+          "unit": "ppm"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "after-correction",
+      "covers": [
+        "correction"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.co_level",
+        "valid_at_us": 1900002400000000,
+        "known_at_seq": 34,
+        "evaluated_at_us": 1900002400000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 7,
+          "unit": "ppm"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "resolution-holds",
+      "covers": [
+        "resolution-lifted"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.light",
+        "valid_at_us": 1900002400000000,
+        "known_at_seq": 37,
+        "evaluated_at_us": 1900002400000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 100,
+          "unit": "lx"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "Reachable"
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "resolution-lifted-by-retraction",
+      "covers": [
+        "resolution-lifted"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.light",
+        "valid_at_us": 1900002400000000,
+        "known_at_seq": 38,
+        "evaluated_at_us": 1900002400000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 200,
+          "unit": "lx"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "reported"
+      }
+    },
+    {
       "id": "status-first-todo",
       "covers": [
         "status-revert",
