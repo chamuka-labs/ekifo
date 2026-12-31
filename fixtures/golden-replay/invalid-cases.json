@@ -466,6 +466,78 @@
         "path": "payload.structure.derivation_inputs",
         "value": []
       }
+    },
+    {
+      "id": "inference-without-rule",
+      "description": "An inferred assertion must name the rule or model version.",
+      "expect_error": "schema_violation",
+      "mutate": {
+        "origin_seq": 24,
+        "path": "payload.structure.derivation_rule",
+        "remove": true
+      }
+    },
+    {
+      "id": "part-of-cycle",
+      "description": "A device cannot have a part_of relation to itself.",
+      "expect_error": "relation_cycle",
+      "records": [
+        {
+          "schema": "ekifo.ingest.v0",
+          "event_type": "relation.added",
+          "source_id": "src:planner",
+          "record_key": "invalid/part-of-cycle",
+          "record_rev": 1,
+          "record_part": 0,
+          "record_order": 0,
+          "content_hash": "sha256:92551b9607239114aa3cd2199b39de2055839f3990559fe9973b209c229684b2",
+          "payload": {
+            "structure": {
+              "assertion_id": "as:part-of-cycle",
+              "subject_id": "01ba60d3-3800-7c06-8a56-847b80e26748",
+              "predicate": "part_of",
+              "object_id": "01ba60d3-3800-7c06-8a56-847b80e26748",
+              "epistemic_kind": "reported",
+              "quality": "good",
+              "valid_from_us": 1900003000000000,
+              "valid_to_us": 1900003600000000,
+              "derivation_inputs": []
+            },
+            "content": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "depends-on-cycle",
+      "description": "A device cannot have a depends_on relation to itself.",
+      "expect_error": "relation_cycle",
+      "records": [
+        {
+          "schema": "ekifo.ingest.v0",
+          "event_type": "relation.added",
+          "source_id": "src:planner",
+          "record_key": "invalid/depends-on-cycle",
+          "record_rev": 1,
+          "record_part": 0,
+          "record_order": 0,
+          "content_hash": "sha256:1f81cfac0ac4e62171d6493852cf6f2636713154e53c645900b97215cd9b8ebd",
+          "payload": {
+            "structure": {
+              "assertion_id": "as:depends-on-cycle",
+              "subject_id": "01ba60d3-3800-7c06-8a56-847b80e26748",
+              "predicate": "depends_on",
+              "object_id": "01ba60d3-3800-7c06-8a56-847b80e26748",
+              "epistemic_kind": "reported",
+              "quality": "good",
+              "valid_from_us": 1900003000000000,
+              "valid_to_us": 1900003600000000,
+              "derivation_inputs": []
+            },
+            "content": {}
+          }
+        }
+      ]
     }
   ]
 }

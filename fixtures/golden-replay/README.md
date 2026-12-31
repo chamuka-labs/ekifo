@@ -21,10 +21,12 @@
 
 `content_hash` is SHA-256 over the RFC 8785 form of `{"structure":…,"content":…}` as first recorded. Redaction sets `content` to null, keeps the digest and appends `payload.redacted`.
 
-Acyclic predicates and the one spatial parent rule are checked over overlapping validity intervals. Current-state relations form one graph, and each other epistemic kind forms its own, so a planned move does not clash with what is observed.
+The validator checks `contains`, `part_of` and `depends_on` for cycles over overlapping validity intervals. It also checks the one spatial parent rule for `contains`. For each predicate, current-state relations form one graph and each forward epistemic kind forms its own.
+
+Inferred assertions and assertions with derivation inputs must include a non-blank rule or model version in `derivation_rule`.
 
 An ingest candidate's `content_hash` is taken after `located_in` is rewritten to `contains`.
 
 ## Invalid cases
 
-A case with `records` appends ingest candidates to the journal. A case with `mutate` overwrites one field of one event, recomputing the digest when the field is inside `payload.structure`. Each case must fail with exactly its `expect_error` code.
+A case with `records` appends ingest candidates to the journal. A case with `mutate` changes one field of one event, replacing it with `value` or removing it with `remove: true`. The validator recomputes the digest when the field is inside `payload.structure`. Each case must fail with exactly its `expect_error` code.

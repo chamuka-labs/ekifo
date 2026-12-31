@@ -260,7 +260,8 @@
                       }
                     }
                   }
-                }
+                },
+                "$ref": "journal-event.schema.json#/$defs/derivation_provenance"
               },
               "content": {
                 "$ref": "journal-event.schema.json#/$defs/content_relation_added"

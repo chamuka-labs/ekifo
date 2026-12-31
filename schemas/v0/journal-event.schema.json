@@ -655,7 +655,8 @@
             }
           }
         }
-      }
+      },
+      "$ref": "#/$defs/derivation_provenance"
     },
     "content_relation_added": {
       "type": "object",
@@ -762,7 +763,8 @@
             }
           }
         }
-      }
+      },
+      "$ref": "#/$defs/derivation_provenance"
     },
     "content_observation_recorded": {
       "type": "object",
@@ -878,7 +880,8 @@
             }
           }
         }
-      }
+      },
+      "$ref": "#/$defs/derivation_provenance"
     },
     "content_component_set": {
       "type": "object",
@@ -1125,6 +1128,43 @@
         "reason": {
           "type": "string",
           "minLength": 1
+        }
+      }
+    },
+    "derivation_provenance": {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "epistemic_kind"
+            ],
+            "properties": {
+              "epistemic_kind": {
+                "const": "inferred"
+              }
+            }
+          },
+          {
+            "required": [
+              "derivation_inputs"
+            ],
+            "properties": {
+              "derivation_inputs": {
+                "minItems": 1
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "derivation_rule"
+        ],
+        "properties": {
+          "derivation_rule": {
+            "type": "string",
+            "pattern": "\\S"
+          }
         }
       }
     }

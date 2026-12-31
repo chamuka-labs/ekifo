@@ -293,7 +293,7 @@ function edgesAfter(history, vocabulary) {
 }
 
 // Checked event by event, as the write path sees them. A new alias rechecks every edge.
-function containmentProblems(events, vocabulary) {
+function relationGraphProblems(events, vocabulary) {
   return events.flatMap((e, i) => {
     if (!['relation.added', 'entity.aliased'].includes(e.event_type)) return [];
     const edges = edgesAfter(events.slice(0, i + 1), vocabulary);
@@ -311,7 +311,7 @@ function journalProblems(events, vocabulary) {
   const envelope = envelopeProblems(events);
   // A conflicting record is rejected at intake, before its claims are looked at.
   if (envelope.some((p) => p.code === 'record_conflict')) return envelope;
-  return [...envelope, ...referenceProblems(events, vocabulary), ...containmentProblems(events, vocabulary)];
+  return [...envelope, ...referenceProblems(events, vocabulary), ...relationGraphProblems(events, vocabulary)];
 }
 
 /* Reference resolver. The rules are written out in fixtures/golden-replay/README.md. */
@@ -501,18 +501,22 @@ function checkManifest(dir, events) {
   check(m.duration_s === Math.floor((m.ended_us - m.started_us) / 1e6), path, 'duration_s disagrees with timestamps');
   check(!m.power || m.power.mean_mw <= m.power.peak_mw, path, 'mean power exceeds peak');
   for (const a of m.artifacts) {
-    const bytes = readFileSync(join(ROOT, dir, a.path));
+    const artifact = `${dir}/${a.path}`;
+    if (!fixtureExists(artifact, true)) continue;
+    const bytes = readFileSync(join(ROOT, artifact));
     check(sha256(bytes) === a.sha256 && bytes.length === a.bytes, path, `${a.path} hash or size mismatch`);
   }
 }
 
 function caseEvents(testCase, events, vocabulary) {
   if (testCase.mutate) {
-    const { origin_seq: seq, path, value } = testCase.mutate;
+    const { origin_seq: seq, path, value, remove } = testCase.mutate;
     const copy = structuredClone(events);
     const event = copy.find((e) => e.origin_seq === seq);
     const keys = path.split('.');
-    keys.slice(0, -1).reduce((node, key) => node[key], event)[keys.at(-1)] = value;
+    const parent = keys.slice(0, -1).reduce((node, key) => node[key], event);
+    if (remove) delete parent[keys.at(-1)];
+    else parent[keys.at(-1)] = value;
     if (path.startsWith('payload.structure.')) event.content_hash = digest(event.payload);
     return copy;
   }
@@ -542,6 +546,12 @@ function checkInvalidCases(dir, events, vocabulary) {
   return cases.length;
 }
 
+function fixtureExists(path, required) {
+  const exists = existsSync(join(ROOT, path));
+  check(exists || !required, path, 'required fixture file is missing');
+  return exists;
+}
+
 function checkWorld(world, vocabulary) {
   const dir = `fixtures/${world}`;
   const events = readNdjson(`${dir}/events.ndjson`);
@@ -550,9 +560,10 @@ function checkWorld(world, vocabulary) {
   if (problems.length) return { events: events.length, snapshots: 0, cases: 0 };
   const snapshots = checkSnapshots(dir, events, vocabulary);
   checkCoverage(world, events, snapshots, vocabulary);
-  const has = (name) => existsSync(join(ROOT, dir, name));
-  if (has('candidates.ndjson')) checkCandidates(`${dir}/candidates.ndjson`, events, vocabulary);
-  if (has('run-manifest.json')) checkManifest(dir, events);
+  const requiresRunFiles = world === 'mini-lab';
+  const candidates = `${dir}/candidates.ndjson`;
+  if (fixtureExists(candidates, requiresRunFiles)) checkCandidates(candidates, events, vocabulary);
+  if (fixtureExists(`${dir}/run-manifest.json`, requiresRunFiles)) checkManifest(dir, events);
   const cases = world === 'golden-replay' ? checkInvalidCases(dir, events, vocabulary) : 0;
   return { events: events.length, snapshots: snapshots.length, cases };
 }
