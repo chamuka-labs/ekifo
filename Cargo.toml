@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/ekifo-core", "crates/ekifo-store", "crates/ekifo-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT"
+repository = "https://github.com/chamuka-labs/ekifo"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.dependencies]
+ekifo-core = { path = "crates/ekifo-core" }
+ekifo-store = { path = "crates/ekifo-store" }
+clap = { version = "4.6", features = ["derive"] }
+regex = "1"
+rusqlite = { version = "0.43", features = ["bundled"] }
+ryu-js = "1"
+serde = { version = "1", features = ["derive"] }
+# Digests need exact float parsing, which serde_json only does with this feature.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+tempfile = "3"
+uuid = { version = "1", features = ["v7"] }

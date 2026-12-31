@@ -1,0 +1,111 @@
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand};
+
+const DEFAULT_DB: &str = ".ekifo/world.db";
+const MAX_HOPS: i64 = 6;
+
+/// A local-first world engine that remembers what was known, when, and from whom.
+#[derive(Parser)]
+#[command(name = "ekifo", version)]
+pub struct Args {
+    /// World database file.
+    #[arg(long, global = true, default_value = DEFAULT_DB)]
+    pub db: PathBuf,
+    /// Print JSON instead of text.
+    #[arg(long, global = true)]
+    pub json: bool,
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Subcommand)]
+pub enum Command {
+    /// Create a new world.
+    Init {
+        /// Fill it with the synthetic mini lab.
+        #[arg(long)]
+        demo: bool,
+        #[arg(long)]
+        name: Option<String>,
+    },
+    /// List what the world holds, or explore around one entity.
+    World {
+        /// Entity ID to explore from.
+        #[arg(long)]
+        entity: Option<String>,
+        /// How many relations to follow from the entity.
+        #[arg(long, default_value_t = 1, requires = "entity",
+            value_parser = clap::value_parser!(u32).range(1..=MAX_HOPS))]
+        depth: u32,
+        #[command(flatten)]
+        at: Coordinates,
+    },
+    /// List gaps, conflicts, stale values and unreachable sources.
+    Radar {
+        #[command(flatten)]
+        at: Coordinates,
+    },
+    /// Show what changed between two journal positions. By default, everything since the start.
+    Diff {
+        #[command(flatten)]
+        range: DiffRange,
+    },
+    /// Replay the journal, check every digest and repair the projections if they differ.
+    Replay,
+    /// Write the journal, or the part about some entities, to a portable bundle.
+    Export {
+        /// A new file, or - for standard output.
+        file: PathBuf,
+        /// Only export what is known about this entity. Repeat it for more, or combine it with --kind.
+        #[arg(long, value_name = "ID")]
+        entity: Vec<String>,
+        /// Only export what is known about entities of this kind. Can be repeated.
+        #[arg(long)]
+        kind: Vec<String>,
+    },
+    /// Create a new world from a bundle.
+    #[command(visible_alias = "restore")]
+    Import {
+        /// A bundle file, or - for standard input.
+        file: PathBuf,
+    },
+}
+
+/// Coordinates of a historical query. Give all three or none.
+#[derive(clap::Args)]
+pub struct Coordinates {
+    /// World instant asked about, in UTC microseconds.
+    #[arg(long, value_name = "US", requires_all = ["known_at", "evaluated_at"],
+        value_parser = clap::value_parser!(i64).range(0..))]
+    pub valid_at: Option<i64>,
+    /// Journal position whose knowledge is used.
+    #[arg(long, value_name = "SEQ", requires_all = ["valid_at", "evaluated_at"],
+        value_parser = clap::value_parser!(i64).range(0..))]
+    pub known_at: Option<i64>,
+    /// Instant used to judge freshness, in UTC microseconds.
+    #[arg(long, value_name = "US", requires_all = ["valid_at", "known_at"],
+        value_parser = clap::value_parser!(i64).range(0..))]
+    pub evaluated_at: Option<i64>,
+}
+
+/// Naming a position makes the query historical, so it needs both instants too.
+#[derive(clap::Args)]
+pub struct DiffRange {
+    /// Journal position to compare from, not included.
+    #[arg(long, value_name = "SEQ", requires_all = ["valid_at", "evaluated_at"],
+        value_parser = clap::value_parser!(i64).range(0..))]
+    pub from: Option<i64>,
+    /// Journal position to compare to, included. The end of the journal by default.
+    #[arg(long, value_name = "SEQ", requires_all = ["valid_at", "evaluated_at"],
+        value_parser = clap::value_parser!(i64).range(0..))]
+    pub to: Option<i64>,
+    /// World instant asked about, in UTC microseconds.
+    #[arg(long, value_name = "US", requires = "evaluated_at",
+        value_parser = clap::value_parser!(i64).range(0..))]
+    pub valid_at: Option<i64>,
+    /// Instant used to judge freshness, in UTC microseconds.
+    #[arg(long, value_name = "US", requires = "valid_at",
+        value_parser = clap::value_parser!(i64).range(0..))]
+    pub evaluated_at: Option<i64>,
+}

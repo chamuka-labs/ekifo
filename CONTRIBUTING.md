@@ -13,11 +13,16 @@ it, in the same pull request or before it.
 
 1. Branch from `main`.
 2. Make one focused change. Add or update tests with it.
-3. Run the checks that apply locally. Today that is the hygiene check in
-   [.github/workflows/hygiene.yml](.github/workflows/hygiene.yml): copy the
-   body of its `run` block into a shell at the repository root. As Rust and
-   TypeScript code lands, also run `cargo fmt --check`, `cargo clippy`,
-   `cargo test`, and the web UI's type check and tests.
+3. Run the checks that apply locally:
+   - `cargo fmt --check`
+   - `cargo clippy --workspace --all-targets -- -D warnings`
+   - `cargo test --workspace`
+   - `node scripts/validate-fixtures.mjs`
+   - the hygiene check in
+     [.github/workflows/hygiene.yml](.github/workflows/hygiene.yml): copy the
+     body of its `run` block into a shell at the repository root.
+
+   As TypeScript code lands, also run the web UI's type check and tests.
 4. Open a pull request that says what changed, why, and how you verified it.
 
 Everything must build and test on your own machine. Tests must not need network
