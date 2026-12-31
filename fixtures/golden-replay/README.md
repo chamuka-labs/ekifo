@@ -1,0 +1,30 @@
+# Golden replay
+
+`events.ndjson` is a single-origin journal. `snapshots.json` states what a correct engine must answer, and `invalid-cases.json` states what it must reject. The reference resolver in `scripts/validate-fixtures.mjs` implements the rules below, which also apply to the other fixture sets.
+
+## Resolution rules
+
+1. Only events with `seq <= known_at_seq` count. A redelivered record with the same identity and `content_hash` changes nothing.
+2. Retracted assertions are dropped. `entity.aliased` makes both IDs answer as the canonical one.
+3. The `current` lens admits `observed`, `reported` and `inferred`. The `intended`, `predicted` and `simulated` lenses each admit only their own kind.
+4. An assertion covers `valid_at_us` when `valid_from_us <= valid_at_us < valid_to_us` (an absent end is open).
+5. An `observed` or `reported` assertion dated after `ingested_us + clock_skew_us` is excluded.
+6. Each source contributes its covering assertion with the latest `valid_from_us`, then `record_order`, then `origin_seq`.
+7. Under `current`, any observed or reported candidate removes the inferred ones.
+8. `conflict.resolved` removes the superseded assertions. A newer assertion reopens the conflict.
+9. Any redacted candidate gives `Redacted`. No candidate gives `Unknown`. Equal value and unit give `Known`, anything else `Conflict`.
+10. Freshness applies to `current` answers whose property has a TTL. It is `Stale` once `evaluated_at_us` passes `since_us`, the newest `valid_from_us` plus the TTL.
+11. Source health covers the monitored sources of the candidates. A source is `Unreachable` once `evaluated_at_us` passes `since_us`, its last `ingested_us` plus its heartbeat timeout.
+12. `epistemic_kind` is absent for `Unknown` and `Conflict`. Otherwise it is the strongest among the candidates (`observed`, `reported`, `inferred`).
+
+## Journal rules
+
+`content_hash` is SHA-256 over the RFC 8785 form of `{"structure":…,"content":…}` as first recorded. Redaction sets `content` to null, keeps the digest and appends `payload.redacted`.
+
+Acyclic predicates and the one spatial parent rule are checked over overlapping validity intervals. Current-state relations form one graph, and each other epistemic kind forms its own, so a planned move does not clash with what is observed.
+
+An ingest candidate's `content_hash` is taken after `located_in` is rewritten to `contains`.
+
+## Invalid cases
+
+A case with `records` appends ingest candidates to the journal. A case with `mutate` overwrites one field of one event, recomputing the digest when the field is inside `payload.structure`. Each case must fail with exactly its `expect_error` code.

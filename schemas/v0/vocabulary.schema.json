@@ -1,0 +1,246 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/chamuka-labs/ekifo/schemas/v0/vocabulary.schema.json",
+  "title": "Ekifo v0 vocabulary",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vocabulary_version",
+    "kinds",
+    "predicates",
+    "epistemic_kinds",
+    "current_state_epistemic_kinds",
+    "event_types",
+    "resolution_axes"
+  ],
+  "properties": {
+    "vocabulary_version": {
+      "const": "v0"
+    },
+    "kinds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "description"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "person.actor",
+              "physical.space",
+              "physical.device",
+              "compute.node",
+              "software.service",
+              "research.experiment",
+              "research.run",
+              "intent.item",
+              "artifact.record"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "minItems": 9,
+      "maxItems": 9,
+      "uniqueItems": true
+    },
+    "predicates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "description",
+          "subject_kinds",
+          "object_kinds",
+          "acyclic",
+          "input_aliases"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "contains",
+              "part_of",
+              "runs_on",
+              "measures",
+              "depends_on",
+              "contributes_to",
+              "produced",
+              "tests",
+              "references"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "subject_kinds": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "person.actor",
+                "physical.space",
+                "physical.device",
+                "compute.node",
+                "software.service",
+                "research.experiment",
+                "research.run",
+                "intent.item",
+                "artifact.record"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "object_kinds": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "person.actor",
+                "physical.space",
+                "physical.device",
+                "compute.node",
+                "software.service",
+                "research.experiment",
+                "research.run",
+                "intent.item",
+                "artifact.record"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "acyclic": {
+            "type": "boolean"
+          },
+          "input_aliases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "alias",
+                "swaps_subject_and_object"
+              ],
+              "properties": {
+                "alias": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "swaps_subject_and_object": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      },
+      "minItems": 9,
+      "maxItems": 9,
+      "uniqueItems": true
+    },
+    "epistemic_kinds": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "observed",
+          "reported",
+          "inferred",
+          "predicted",
+          "intended",
+          "simulated"
+        ]
+      },
+      "minItems": 6,
+      "maxItems": 6,
+      "uniqueItems": true
+    },
+    "current_state_epistemic_kinds": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "observed",
+          "reported",
+          "inferred",
+          "predicted",
+          "intended",
+          "simulated"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "event_types": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "entity.created",
+          "entity.aliased",
+          "relation.added",
+          "observation.recorded",
+          "component.set",
+          "assertion.retracted",
+          "conflict.resolved",
+          "source.registered",
+          "policy.activated",
+          "payload.redacted"
+        ]
+      },
+      "minItems": 10,
+      "uniqueItems": true
+    },
+    "resolution_axes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "freshness",
+        "source_health",
+        "epistemic_kind"
+      ],
+      "properties": {
+        "value": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "freshness": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "source_health": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "epistemic_kind": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "observed",
+              "reported",
+              "inferred",
+              "predicted",
+              "intended",
+              "simulated"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

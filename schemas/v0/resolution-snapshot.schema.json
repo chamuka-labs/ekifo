@@ -1,0 +1,293 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/chamuka-labs/ekifo/schemas/v0/resolution-snapshot.schema.json",
+  "title": "Ekifo v0 expected resolution snapshots",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "journal",
+    "redelivered_origin_seqs",
+    "snapshots"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ekifo.resolution_snapshots.v0"
+    },
+    "journal": {
+      "type": "string",
+      "minLength": 1
+    },
+    "redelivered_origin_seqs": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "snapshots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "covers",
+          "query",
+          "expect"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "covers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          },
+          "query": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "entity_id",
+              "property",
+              "valid_at_us",
+              "known_at_seq",
+              "evaluated_at_us"
+            ],
+            "properties": {
+              "entity_id": {
+                "$ref": "journal-event.schema.json#/$defs/entity_id"
+              },
+              "property": {
+                "$ref": "journal-event.schema.json#/$defs/property"
+              },
+              "lens": {
+                "enum": [
+                  "current",
+                  "intended",
+                  "predicted",
+                  "simulated"
+                ]
+              },
+              "valid_at_us": {
+                "$ref": "journal-event.schema.json#/$defs/timestamp_us"
+              },
+              "known_at_seq": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "evaluated_at_us": {
+                "$ref": "journal-event.schema.json#/$defs/timestamp_us"
+              }
+            }
+          },
+          "expect": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "value",
+              "freshness",
+              "source_health"
+            ],
+            "properties": {
+              "value": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "status",
+                      "value",
+                      "unit"
+                    ],
+                    "properties": {
+                      "status": {
+                        "const": "Known"
+                      },
+                      "value": {
+                        "type": [
+                          "string",
+                          "number",
+                          "integer",
+                          "boolean",
+                          "object",
+                          "array",
+                          "null"
+                        ]
+                      },
+                      "unit": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "status",
+                      "candidates"
+                    ],
+                    "properties": {
+                      "status": {
+                        "const": "Conflict"
+                      },
+                      "candidates": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "assertion_id",
+                            "source_id",
+                            "value",
+                            "unit",
+                            "epistemic_kind"
+                          ],
+                          "properties": {
+                            "assertion_id": {
+                              "$ref": "journal-event.schema.json#/$defs/assertion_id"
+                            },
+                            "source_id": {
+                              "$ref": "journal-event.schema.json#/$defs/source_id"
+                            },
+                            "value": {
+                              "type": [
+                                "string",
+                                "number",
+                                "integer",
+                                "boolean",
+                                "object",
+                                "array",
+                                "null"
+                              ]
+                            },
+                            "unit": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "epistemic_kind": {
+                              "$ref": "journal-event.schema.json#/$defs/epistemic_kind"
+                            }
+                          }
+                        },
+                        "minItems": 2
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "status"
+                    ],
+                    "properties": {
+                      "status": {
+                        "const": "Unknown"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "status"
+                    ],
+                    "properties": {
+                      "status": {
+                        "const": "Redacted"
+                      }
+                    }
+                  }
+                ]
+              },
+              "freshness": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "status"
+                    ],
+                    "properties": {
+                      "status": {
+                        "enum": [
+                          "Fresh",
+                          "NotApplicable"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "status",
+                      "since_us"
+                    ],
+                    "properties": {
+                      "status": {
+                        "const": "Stale"
+                      },
+                      "since_us": {
+                        "$ref": "journal-event.schema.json#/$defs/timestamp_us"
+                      }
+                    }
+                  }
+                ]
+              },
+              "source_health": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "status"
+                    ],
+                    "properties": {
+                      "status": {
+                        "enum": [
+                          "Reachable",
+                          "NotMonitored"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "status",
+                      "since_us"
+                    ],
+                    "properties": {
+                      "status": {
+                        "const": "Unreachable"
+                      },
+                      "since_us": {
+                        "$ref": "journal-event.schema.json#/$defs/timestamp_us"
+                      }
+                    }
+                  }
+                ]
+              },
+              "epistemic_kind": {
+                "$ref": "journal-event.schema.json#/$defs/epistemic_kind"
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    }
+  }
+}

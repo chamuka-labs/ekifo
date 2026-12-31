@@ -1,0 +1,152 @@
+{
+  "schema": "ekifo.resolution_snapshots.v0",
+  "journal": "events.ndjson",
+  "redelivered_origin_seqs": [],
+  "snapshots": [
+    {
+      "id": "soil-moisture-conflict",
+      "covers": [
+        "conflict"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-7d22-8a7d-65597a7bff31",
+        "property": "soil.moisture",
+        "valid_at_us": 1900003600000000,
+        "known_at_seq": 35,
+        "evaluated_at_us": 1900003600000000
+      },
+      "expect": {
+        "value": {
+          "status": "Conflict",
+          "candidates": [
+            {
+              "assertion_id": "as:soil-1",
+              "source_id": "src:soil-probe",
+              "value": 19,
+              "unit": "%",
+              "epistemic_kind": "observed"
+            },
+            {
+              "assertion_id": "as:soil-hand",
+              "source_id": "src:farmer-log",
+              "value": 31,
+              "unit": "%",
+              "epistemic_kind": "reported"
+            }
+          ]
+        },
+        "freshness": {
+          "status": "Fresh"
+        },
+        "source_health": {
+          "status": "Reachable"
+        }
+      }
+    },
+    {
+      "id": "stale-weather",
+      "covers": [
+        "stale"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-7a01-8c1f-28f7ebc7e308",
+        "property": "air.temperature",
+        "valid_at_us": 1900003600000000,
+        "known_at_seq": 35,
+        "evaluated_at_us": 1900003600000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 26,
+          "unit": "Cel"
+        },
+        "freshness": {
+          "status": "Stale",
+          "since_us": 1900002100000000
+        },
+        "source_health": {
+          "status": "Unreachable",
+          "since_us": 1900002100000000
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "zone-b-gap",
+      "covers": [
+        "gap"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-7da9-8117-d8968003109b",
+        "property": "soil.moisture",
+        "valid_at_us": 1900003600000000,
+        "known_at_seq": 35,
+        "evaluated_at_us": 1900003600000000
+      },
+      "expect": {
+        "value": {
+          "status": "Unknown"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        }
+      }
+    },
+    {
+      "id": "irrigation-target",
+      "covers": [
+        "epistemic-separation"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-7d22-8a7d-65597a7bff31",
+        "property": "soil.moisture",
+        "lens": "intended",
+        "valid_at_us": 1900003600000000,
+        "known_at_seq": 35,
+        "evaluated_at_us": 1900003600000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 35,
+          "unit": "%"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "intended"
+      }
+    },
+    {
+      "id": "rain-forecast-not-current",
+      "covers": [
+        "epistemic-separation"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-7a01-8c1f-28f7ebc7e308",
+        "property": "weather.rain_probability",
+        "valid_at_us": 1900003600000000,
+        "known_at_seq": 35,
+        "evaluated_at_us": 1900003600000000
+      },
+      "expect": {
+        "value": {
+          "status": "Unknown"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        }
+      }
+    }
+  ]
+}

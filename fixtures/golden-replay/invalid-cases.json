@@ -1,0 +1,406 @@
+{
+  "schema": "ekifo.invalid_cases.v0",
+  "journal": "events.ndjson",
+  "cases": [
+    {
+      "id": "cycle-overlapping",
+      "description": "The crate would contain the room while the room contains the crate.",
+      "expect_error": "containment_cycle",
+      "records": [
+        {
+          "schema": "ekifo.ingest.v0",
+          "event_type": "relation.added",
+          "source_id": "src:planner",
+          "record_key": "invalid/cycle",
+          "record_rev": 1,
+          "record_part": 0,
+          "record_order": 0,
+          "content_hash": "sha256:b6b36b44d3b6d2592bb3024f3b6003cfe0ceda72fd87860c5a85db1ff30b87c7",
+          "payload": {
+            "structure": {
+              "assertion_id": "as:cycle",
+              "subject_id": "01ba60d3-3800-72f5-8980-6085bedf3734",
+              "predicate": "contains",
+              "object_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+              "epistemic_kind": "reported",
+              "quality": "good",
+              "valid_from_us": 1900003000000000,
+              "valid_to_us": 1900003600000000,
+              "derivation_inputs": []
+            },
+            "content": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "cycle-via-alias",
+      "description": "The same cycle written with the located_in input alias.",
+      "expect_error": "containment_cycle",
+      "records": [
+        {
+          "schema": "ekifo.ingest.v0",
+          "event_type": "relation.added",
+          "source_id": "src:planner",
+          "record_key": "invalid/alias-cycle",
+          "record_rev": 1,
+          "record_part": 0,
+          "record_order": 0,
+          "content_hash": "sha256:2cad8ce7956bb74e420b771f4ebd6f4b9080c500b2932bca0b59867aac76c05d",
+          "payload": {
+            "structure": {
+              "assertion_id": "as:alias-cycle",
+              "subject_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+              "predicate": "located_in",
+              "object_id": "01ba60d3-3800-72f5-8980-6085bedf3734",
+              "epistemic_kind": "reported",
+              "quality": "good",
+              "valid_from_us": 1900003000000000,
+              "valid_to_us": 1900003600000000,
+              "derivation_inputs": []
+            },
+            "content": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "cycle-self",
+      "description": "A space cannot contain itself.",
+      "expect_error": "containment_cycle",
+      "records": [
+        {
+          "schema": "ekifo.ingest.v0",
+          "event_type": "relation.added",
+          "source_id": "src:planner",
+          "record_key": "invalid/self",
+          "record_rev": 1,
+          "record_part": 0,
+          "record_order": 0,
+          "content_hash": "sha256:1b03102e7d2bb97376da8e366bd1dddc7a43771fdfd28beb12e8b92b20dd702e",
+          "payload": {
+            "structure": {
+              "assertion_id": "as:self",
+              "subject_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+              "predicate": "contains",
+              "object_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+              "epistemic_kind": "reported",
+              "quality": "good",
+              "valid_from_us": 1900000060000000,
+              "valid_to_us": 1900003600000000,
+              "derivation_inputs": []
+            },
+            "content": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "two-parents",
+      "description": "The crate already sits in the room.",
+      "expect_error": "multiple_spatial_parents",
+      "records": [
+        {
+          "schema": "ekifo.ingest.v0",
+          "event_type": "relation.added",
+          "source_id": "src:planner",
+          "record_key": "invalid/second-parent",
+          "record_rev": 1,
+          "record_part": 0,
+          "record_order": 0,
+          "content_hash": "sha256:cf877c55004b7d307adb99055884fc32b25e8a8d21881d8bb4de95e86651aa1f",
+          "payload": {
+            "structure": {
+              "assertion_id": "as:second-parent",
+              "subject_id": "01ba60d3-3800-7c06-8a56-847b80e26748",
+              "predicate": "contains",
+              "object_id": "01ba60d3-3800-72f5-8980-6085bedf3734",
+              "epistemic_kind": "reported",
+              "quality": "good",
+              "valid_from_us": 1900003000000000,
+              "valid_to_us": 1900003600000000,
+              "derivation_inputs": []
+            },
+            "content": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "record-conflict",
+      "description": "An accepted record identity arrives with different content.",
+      "expect_error": "record_conflict",
+      "records": [
+        {
+          "schema": "ekifo.ingest.v0",
+          "event_type": "component.set",
+          "source_id": "src:planner",
+          "record_key": "plan/setpoint",
+          "record_rev": 1,
+          "record_part": 0,
+          "record_order": 0,
+          "content_hash": "sha256:f0d4ddcc04a415be3c5da434cfa1ecb780eb2089c43857f45360d4b0319a5601",
+          "payload": {
+            "structure": {
+              "assertion_id": "as:temp-intended",
+              "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+              "property": "room.temperature",
+              "unit": "Cel",
+              "epistemic_kind": "intended",
+              "quality": "good",
+              "valid_from_us": 1900000360000000,
+              "derivation_inputs": []
+            },
+            "content": {
+              "value": 23
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "epistemic-kind",
+      "description": "Unknown epistemic kind.",
+      "expect_error": "invalid_epistemic_kind",
+      "records": [
+        {
+          "schema": "ekifo.ingest.v0",
+          "event_type": "relation.added",
+          "source_id": "src:planner",
+          "record_key": "invalid/guess",
+          "record_rev": 1,
+          "record_part": 0,
+          "record_order": 0,
+          "content_hash": "sha256:06df635932ea58cc5a0099cde0325320c5c68afdf48a705dcb30420e77b23d2d",
+          "payload": {
+            "structure": {
+              "assertion_id": "as:guess",
+              "subject_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+              "predicate": "contains",
+              "object_id": "01ba60d3-3800-7c06-8a56-847b80e26748",
+              "epistemic_kind": "guessed",
+              "quality": "good",
+              "valid_from_us": 1900000060000000,
+              "derivation_inputs": []
+            },
+            "content": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "predicate",
+      "description": "Predicate outside the vocabulary.",
+      "expect_error": "unknown_predicate",
+      "records": [
+        {
+          "schema": "ekifo.ingest.v0",
+          "event_type": "relation.added",
+          "source_id": "src:planner",
+          "record_key": "invalid/owns",
+          "record_rev": 1,
+          "record_part": 0,
+          "record_order": 0,
+          "content_hash": "sha256:975cea784d6eb285a1864705257b1f3dbf890b88d08670cdeb4b5b8355572adf",
+          "payload": {
+            "structure": {
+              "assertion_id": "as:owns",
+              "subject_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+              "predicate": "owns",
+              "object_id": "01ba60d3-3800-7c06-8a56-847b80e26748",
+              "epistemic_kind": "reported",
+              "quality": "good",
+              "valid_from_us": 1900000060000000,
+              "derivation_inputs": []
+            },
+            "content": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "endpoint-kind",
+      "description": "An intent item cannot contain a space.",
+      "expect_error": "predicate_kind_mismatch",
+      "records": [
+        {
+          "schema": "ekifo.ingest.v0",
+          "event_type": "relation.added",
+          "source_id": "src:planner",
+          "record_key": "invalid/mismatch",
+          "record_rev": 1,
+          "record_part": 0,
+          "record_order": 0,
+          "content_hash": "sha256:9d619d8120eabea2ba8334197db0b431981d5f41ed10dd491d3a161232a2af13",
+          "payload": {
+            "structure": {
+              "assertion_id": "as:mismatch",
+              "subject_id": "01ba60d3-3800-754a-849f-165eb1c6e4f2",
+              "predicate": "contains",
+              "object_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+              "epistemic_kind": "reported",
+              "quality": "good",
+              "valid_from_us": 1900000060000000,
+              "valid_to_us": 1900003600000000,
+              "derivation_inputs": []
+            },
+            "content": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "dangling",
+      "description": "Relation object was never created.",
+      "expect_error": "unknown_entity",
+      "records": [
+        {
+          "schema": "ekifo.ingest.v0",
+          "event_type": "relation.added",
+          "source_id": "src:planner",
+          "record_key": "invalid/dangling",
+          "record_rev": 1,
+          "record_part": 0,
+          "record_order": 0,
+          "content_hash": "sha256:1dabbf821a9684abbb70db9268e3f21adc39654beeac9dc94d4450d23940a37c",
+          "payload": {
+            "structure": {
+              "assertion_id": "as:dangling",
+              "subject_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+              "predicate": "contains",
+              "object_id": "01ba60d3-3800-7741-86b6-3dac69bdc50c",
+              "epistemic_kind": "reported",
+              "quality": "good",
+              "valid_from_us": 1900000060000000,
+              "derivation_inputs": []
+            },
+            "content": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "empty-interval",
+      "description": "valid_to_us must be after valid_from_us.",
+      "expect_error": "invalid_interval",
+      "records": [
+        {
+          "schema": "ekifo.ingest.v0",
+          "event_type": "relation.added",
+          "source_id": "src:planner",
+          "record_key": "invalid/interval",
+          "record_rev": 1,
+          "record_part": 0,
+          "record_order": 0,
+          "content_hash": "sha256:4ecac869756ab7d42029acb7529c0af38970c4507d1a3728c529e9a69b753d5e",
+          "payload": {
+            "structure": {
+              "assertion_id": "as:interval",
+              "subject_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+              "predicate": "contains",
+              "object_id": "01ba60d3-3800-7c06-8a56-847b80e26748",
+              "epistemic_kind": "reported",
+              "quality": "good",
+              "valid_from_us": 1900000300000000,
+              "valid_to_us": 1900000300000000,
+              "derivation_inputs": []
+            },
+            "content": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "alias-in-journal",
+      "description": "The journal stores canonical predicates only.",
+      "expect_error": "unknown_predicate",
+      "mutate": {
+        "origin_seq": 11,
+        "path": "payload.structure.predicate",
+        "value": "located_in"
+      }
+    },
+    {
+      "id": "laundered-inference",
+      "description": "A derived assertion can never be observed or reported.",
+      "expect_error": "epistemic_laundering",
+      "mutate": {
+        "origin_seq": 24,
+        "path": "payload.structure.epistemic_kind",
+        "value": "observed"
+      }
+    },
+    {
+      "id": "laundered-forecast",
+      "description": "Inference from a forecast stays a forecast, never an inference.",
+      "expect_error": "epistemic_laundering",
+      "mutate": {
+        "origin_seq": 24,
+        "path": "payload.structure.derivation_inputs",
+        "value": [
+          "as:temp-predicted"
+        ]
+      }
+    },
+    {
+      "id": "uuid-version",
+      "description": "event_id must be UUIDv7.",
+      "expect_error": "schema_violation",
+      "mutate": {
+        "origin_seq": 1,
+        "path": "event_id",
+        "value": "00000000-0000-4000-8000-000000000000"
+      }
+    },
+    {
+      "id": "fractional-time",
+      "description": "Timestamps are integer microseconds.",
+      "expect_error": "schema_violation",
+      "mutate": {
+        "origin_seq": 17,
+        "path": "payload.structure.valid_from_us",
+        "value": 1.5
+      }
+    },
+    {
+      "id": "tampered-content",
+      "description": "Content no longer matches its digest.",
+      "expect_error": "content_hash_mismatch",
+      "mutate": {
+        "origin_seq": 17,
+        "path": "payload.content.value",
+        "value": 99
+      }
+    },
+    {
+      "id": "sequence-reuse",
+      "description": "origin_seq must strictly increase.",
+      "expect_error": "origin_seq_order",
+      "mutate": {
+        "origin_seq": 3,
+        "path": "origin_seq",
+        "value": 2
+      }
+    },
+    {
+      "id": "silent-removal",
+      "description": "Content may be null only with a matching redaction event.",
+      "expect_error": "unexplained_redaction",
+      "mutate": {
+        "origin_seq": 17,
+        "path": "payload.content",
+        "value": null
+      }
+    },
+    {
+      "id": "inference-without-inputs",
+      "description": "An inferred assertion must name its inputs.",
+      "expect_error": "missing_derivation_inputs",
+      "mutate": {
+        "origin_seq": 24,
+        "path": "payload.structure.derivation_inputs",
+        "value": []
+      }
+    }
+  ]
+}
