@@ -14,8 +14,12 @@ each addition into a code change and make old journals harder to read.
 
 Entity kinds and predicates are defined in versioned schema data that ships with
 the repository. The engine validates against the loaded vocabulary version. They
-are not Rust or TypeScript enums. The one exception is containment (`contains`),
-whose graph invariants the engine enforces in code (ADR-003).
+are not Rust or TypeScript enums. In v0 the vocabulary marks `contains`,
+`part_of` and `depends_on` as acyclic. The engine rejects cycles in each
+predicate's graph when all edges in a cycle are valid at a common instant.
+Each predicate has a graph for current-state relations and a separate graph for
+each forward epistemic kind. Only `contains` also enforces at most one spatial
+parent at a time (ADR-003).
 
 ### Entity kinds
 

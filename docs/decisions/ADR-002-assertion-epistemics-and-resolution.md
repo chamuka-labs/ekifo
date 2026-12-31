@@ -23,7 +23,8 @@ subject, property or predicate, and value:
 | `valid_from_us` | Start of the period the claim is about, inclusive |
 | `valid_to_us` | End of that period, exclusive; absent means open |
 | `event_id` | The journal event that introduced the assertion |
-| derivation inputs | For derived claims, the IDs of the assertions used and the rule or model version |
+| `derivation_inputs` | IDs of the assertions used to derive the claim. Inferred claims require at least one input. |
+| `derivation_rule` | Non-empty rule or model version required for inferred claims and whenever derivation inputs are present. |
 
 ### Epistemic kinds
 
@@ -54,15 +55,22 @@ folded into another.
 | `source_health` | `Reachable`, `Unreachable { since }`, `NotMonitored` |
 | `epistemic_kind` | `observed`, `reported`, `inferred`, `predicted`, `intended`, `simulated` |
 
-- `value` is `Conflict` when the active policy cannot choose between
-  disagreeing assertions. All candidates are returned with their provenance.
+- Each source contributes its latest eligible assertion, ordered by
+  `valid_from_us`, `record_order`, `origin_id` and `origin_seq`. In the current
+  lens, an observed or reported candidate removes inferred candidates.
+  A `conflict.resolved` event suppresses the named superseded assertions
+  while the chosen assertion remains eligible for the query.
+- Given the remaining candidates, `value` is `Unknown` if none remain,
+  `Redacted` if any is redacted, and `Known` if they agree on value and unit.
+  Otherwise it is `Conflict`, with all remaining candidates and their provenance.
 - `freshness` is computed at query time against an explicit `evaluated_at`. It is
   never stored in a projection, because a stored "fresh" goes wrong by itself.
 - `source_health` describes the source, not the value. A value can be `Fresh`
   from a source that has since become `Unreachable`.
-- `epistemic_kind` is that of the winning assertion. With no single winner
-  (`Unknown`, `Conflict`) it is absent on the resolution, and each returned
-  candidate carries its own.
+- For `Known` and `Redacted`, `epistemic_kind` is the strongest kind among the
+  remaining candidates (observed, then reported, then inferred in the current
+  lens). It is absent for `Unknown` and `Conflict`. Each conflict candidate
+  carries its own kind.
 
 ### One write path per property
 
@@ -79,7 +87,7 @@ The v0 event set includes these, which an earlier draft lacked:
 | `assertion.retracted` | Withdraws an assertion without deleting history |
 | `conflict.resolved` | Records an explicit choice between conflicting assertions |
 | `source.registered` | Declares a source before its assertions are accepted |
-| `policy.activated` | Selects the resolution policy version in force |
+| `policy.activated` | Selects the policy version in force, including clock skew and freshness limits |
 | `payload.redacted` | Records removal of event content (ADR-004) |
 | `entity.aliased` | Joins two entity IDs (ADR-001) |
 
