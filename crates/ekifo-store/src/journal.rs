@@ -25,9 +25,9 @@ pub fn read_after(conn: &Connection, seq: i64) -> Result<Vec<Event>> {
     Ok(events)
 }
 
-/// Replays the whole journal strictly. Damage is reported, never skipped.
-pub fn load(conn: &Connection) -> Result<World> {
-    World::replay(read_after(conn, 0)?).map_err(damaged)
+/// Replays the whole journal into `empty`. Damage is reported, never skipped.
+pub fn load(conn: &Connection, empty: World) -> Result<World> {
+    empty.replay_all(read_after(conn, 0)?).map_err(damaged)
 }
 
 pub fn damaged(rejection: Rejection) -> Error {

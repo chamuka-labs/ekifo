@@ -6,6 +6,7 @@ mod error;
 mod graph;
 mod journal;
 mod projection;
+mod scope;
 
 use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
@@ -17,12 +18,14 @@ use rusqlite::{Connection, OpenFlags, Transaction, TransactionBehavior};
 use serde_json::json;
 use uuid::Uuid;
 
-pub use bundle::parse_events;
+use bundle::Bundle;
+pub use bundle::{Manifest, parse_events};
 pub use error::{Error, Result};
+pub use scope::{Omitted, Scope};
 
 /// `EKIF` in ASCII, so other tools can tell what the file is.
 const APPLICATION_ID: i64 = 0x454B_4946;
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 /// SQLite waits this long for each lock a checkpoint needs. A blocked redaction is reported instead.
 const FLUSH_TIMEOUT: Duration = Duration::from_millis(500);
@@ -34,6 +37,7 @@ pub struct Store {
     world: World,
     name: String,
     origin_id: String,
+    omitted: Omitted,
 }
 
 /// Where a draft ended up.
@@ -64,41 +68,62 @@ impl Store {
 
     /// Creates a world from a complete journal, or leaves nothing behind.
     pub fn create_with(path: &Path, name: &str, events: Vec<Event>) -> Result<Self> {
-        World::check_redactions(&events)?;
-        OpenOptions::new().write(true).create_new(true).open(path)?;
-        Self::fill(path, name, events).inspect_err(|_| remove_database(path))
+        Self::create_from(
+            path,
+            Bundle {
+                world_name: name.to_owned(),
+                events,
+                omitted: Omitted::default(),
+            },
+        )
     }
 
-    /// Restores a bundle written by [`Store::export`] into a new database.
+    /// Restores a bundle written by [`Store::export`] or [`Store::export_scoped`] into a new database.
     pub fn import(path: &Path, bundle: &str) -> Result<Self> {
-        let bundle = bundle::read(bundle)?;
-        Self::create_with(path, &bundle.world_name, bundle.events)
+        Self::create_from(path, bundle::read(bundle)?)
+    }
+
+    fn create_from(path: &Path, bundle: Bundle) -> Result<Self> {
+        World::check_redactions(&bundle.events)?;
+        OpenOptions::new().write(true).create_new(true).open(path)?;
+        Self::fill(path, bundle).inspect_err(|_| remove_database(path))
     }
 
     // One transaction holds the schema and every event, so a crash cannot leave a partial world.
-    fn fill(path: &Path, name: &str, events: Vec<Event>) -> Result<Self> {
+    fn fill(path: &Path, bundle: Bundle) -> Result<Self> {
         let mut conn = connect(path)?;
         configure(&conn)?;
         let origin_id = format!("origin:{}", Uuid::now_v7());
-        let mut world = World::default();
+        let Bundle {
+            world_name: name,
+            events,
+            omitted,
+        } = bundle;
+        let mut world = empty_world(&omitted);
+        let omitted_json = serde_json::to_string(&omitted).expect("counts are plain JSON");
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute_batch(include_str!("schema.sql"))?;
         tx.pragma_update(None, "application_id", APPLICATION_ID)?;
         tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         tx.execute(
-            "INSERT INTO world (id, name, origin_id, vocabulary_version) VALUES (1, ?1, ?2, ?3)",
-            [name, &origin_id, VOCABULARY_VERSION],
+            "INSERT INTO world (id, name, origin_id, vocabulary_version, omitted)
+            VALUES (1, ?1, ?2, ?3, ?4)",
+            [&name, &origin_id, VOCABULARY_VERSION, &omitted_json],
         )?;
         for event in events {
             write_event(&tx, &mut world, event)?;
         }
         world.check_complete()?;
+        if let Some(scope) = &omitted.scope {
+            scope.check(&world)?;
+        }
         tx.commit()?;
         Ok(Self {
             conn,
             world,
-            name: name.to_owned(),
+            name,
             origin_id,
+            omitted,
         })
     }
 
@@ -122,15 +147,19 @@ impl Store {
             )));
         }
         configure(&conn)?;
-        let (name, origin_id) = conn.query_row("SELECT name, origin_id FROM world", [], |row| {
-            Ok((row.get(0)?, row.get(1)?))
+        let about = "SELECT name, origin_id, omitted FROM world";
+        let (name, origin_id, omitted) = conn.query_row(about, [], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get::<_, String>(2)?))
         })?;
-        let world = journal::load(&conn)?;
+        let omitted: Omitted = serde_json::from_str(&omitted)
+            .map_err(|error| Error::Unusable(format!("the world is damaged: {error}")))?;
+        let world = journal::load(&conn, empty_world(&omitted))?;
         Ok(Self {
             conn,
             world,
             name,
             origin_id,
+            omitted,
         })
     }
 
@@ -210,9 +239,30 @@ impl Store {
     }
 
     /// The whole journal as a deterministic bundle.
+    ///
+    /// A scoped copy still says what it lacks, so it cannot pass for the original.
     pub fn export(&mut self) -> Result<String> {
         self.refresh()?;
-        Ok(bundle::write(&self.name, &self.world))
+        let events: Vec<&Event> = self.world.events().iter().collect();
+        Ok(bundle::write(&self.name, &events, self.omitted.clone()))
+    }
+
+    /// The part of the journal that `scope` needs, as a deterministic bundle that can be restored.
+    ///
+    /// Events keep their IDs, positions and digests. An empty scope exports everything.
+    pub fn export_scoped(&mut self, scope: &Scope) -> Result<String> {
+        if scope.is_empty() {
+            return self.export();
+        }
+        if self.omitted.scope.is_some() {
+            return Err(Error::Unusable(
+                "this world is already a scoped copy. Export all of it, or scope the original"
+                    .into(),
+            ));
+        }
+        self.refresh()?;
+        let (events, omitted) = scope::select(&self.world, scope)?;
+        Ok(bundle::write(&self.name, &events, omitted))
     }
 
     /// Replays the journal from disk and replaces projections that differ from it.
@@ -226,7 +276,7 @@ impl Store {
             )));
         }
         let repaired = self.write(|tx, world| {
-            *world = journal::load(tx)?;
+            *world = journal::load(tx, world.emptied())?;
             let found = projection::dump(tx)?;
             projection::rebuild(tx, world)?;
             Ok(projection::dump(tx)? != found)
@@ -244,10 +294,18 @@ impl Store {
         let result = write_transaction(&mut self.conn, &mut self.world, work);
         if result.is_err() {
             // The database rolled back, so the state in memory has to as well.
-            self.world = World::default();
+            self.world = self.world.emptied();
             self.refresh()?;
         }
         result
+    }
+}
+
+fn empty_world(omitted: &Omitted) -> World {
+    if omitted.excluded_events > 0 {
+        World::partial()
+    } else {
+        World::default()
     }
 }
 

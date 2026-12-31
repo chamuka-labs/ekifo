@@ -3,7 +3,9 @@ CREATE TABLE world (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     name TEXT NOT NULL,
     origin_id TEXT NOT NULL,
-    vocabulary_version TEXT NOT NULL
+    vocabulary_version TEXT NOT NULL,
+    -- What a scoped copy lacks, as JSON. All zero for a complete journal.
+    omitted TEXT NOT NULL
 ) STRICT;
 
 CREATE TABLE events (

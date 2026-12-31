@@ -14,7 +14,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use args::{Args, Command, Coordinates, DiffRange};
 use clap::Parser;
 use ekifo_core::{At, Lens, Limits, World, diff, radar};
-use ekifo_store::{Store, parse_events};
+use ekifo_store::{Manifest, Scope, Store, parse_events};
 use serde::Serialize;
 use serde_json::json;
 
@@ -82,7 +82,13 @@ fn run(args: &Args) -> Outcome {
             });
             show(args, &json, || render::replayed(&replayed))
         }
-        Command::Export { file } => export(args, file),
+        Command::Export { file, entity, kind } => {
+            let scope = Scope {
+                entities: entity.iter().cloned().collect(),
+                kinds: kind.iter().cloned().collect(),
+            };
+            export(args, file, &scope)
+        }
         Command::Import { file } => import(args, file),
     }
 }
@@ -105,6 +111,7 @@ fn init(args: &Args, demo: bool, name: Option<&str>) -> Outcome {
     created(
         args,
         &store.map_err(|error| describe_taken(error, &args.db))?,
+        None,
     )
 }
 
@@ -115,22 +122,24 @@ fn import(args: &Args, file: &Path) -> Outcome {
     created(
         args,
         &store.map_err(|error| describe_taken(error, &args.db))?,
+        Some(&Manifest::of(&bundle)?),
     )
 }
 
-fn created(args: &Args, store: &Store) -> Outcome {
+fn created(args: &Args, store: &Store, manifest: Option<&Manifest>) -> Outcome {
     let world = store.world();
     let json = json!({
         "db": args.db,
         "name": store.name(),
         "events": world.events().len(),
         "entities": world.entities().len(),
+        "manifest": manifest,
     });
-    show(args, &json, || render::created(&args.db, store))
+    show(args, &json, || render::created(&args.db, store, manifest))
 }
 
-fn export(args: &Args, file: &Path) -> Outcome {
-    let bundle = Store::open(&args.db)?.export()?;
+fn export(args: &Args, file: &Path, scope: &Scope) -> Outcome {
+    let bundle = Store::open(&args.db)?.export_scoped(scope)?;
     if file == Path::new(STANDARD_STREAM) {
         return Ok(bundle);
     }
@@ -144,10 +153,9 @@ fn export(args: &Args, file: &Path) -> Outcome {
         let _ = fs::remove_file(file);
         return Err(describe(&error, file).into());
     }
-    // The first line is the header.
-    let events = bundle.lines().count() - 1;
-    let json = json!({ "file": file, "events": events });
-    show(args, &json, || render::exported(file, events))
+    let manifest = Manifest::of(&bundle)?;
+    let json = json!({ "file": file, "events": manifest.event_count, "manifest": manifest });
+    show(args, &json, || render::exported(file, &manifest))
 }
 
 fn overview(args: &Args, store: &Store, at: At) -> Outcome {

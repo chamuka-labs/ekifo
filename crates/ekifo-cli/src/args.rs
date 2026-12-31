@@ -53,12 +53,19 @@ pub enum Command {
     },
     /// Replay the journal, check every digest and repair the projections if they differ.
     Replay,
-    /// Write the journal to a portable bundle.
+    /// Write the journal, or the part about some entities, to a portable bundle.
     Export {
         /// A new file, or - for standard output.
         file: PathBuf,
+        /// Only export what is known about this entity. Repeat it for more, or combine it with --kind.
+        #[arg(long, value_name = "ID")]
+        entity: Vec<String>,
+        /// Only export what is known about entities of this kind. Can be repeated.
+        #[arg(long)]
+        kind: Vec<String>,
     },
     /// Create a new world from a bundle.
+    #[command(visible_alias = "restore")]
     Import {
         /// A bundle file, or - for standard input.
         file: PathBuf,

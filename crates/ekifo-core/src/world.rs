@@ -71,6 +71,7 @@ pub struct World {
     origin_heads: HashMap<String, i64>,
     canonical: HashMap<String, String>,
     unexplained: BTreeSet<usize>,
+    is_partial: bool,
 }
 
 /// The earliest start among later revisions.
@@ -97,15 +98,42 @@ pub(crate) struct Alias {
 }
 
 impl World {
+    /// An empty world for a scoped copy, whose journal may skip positions of an origin.
+    ///
+    /// Everywhere else a skipped position means that an event was lost.
+    pub fn partial() -> Self {
+        Self {
+            is_partial: true,
+            ..Self::default()
+        }
+    }
+
+    /// Whether this is a scoped copy that can lack entities its policies name.
+    pub fn is_partial(&self) -> bool {
+        self.is_partial
+    }
+
+    /// An empty world that accepts the same journals as this one.
+    pub fn emptied(&self) -> Self {
+        Self {
+            is_partial: self.is_partial,
+            ..Self::default()
+        }
+    }
+
     /// Rebuilds a world from a complete journal in `seq` order.
     pub fn replay(events: Vec<Event>) -> Result<Self, Rejection> {
+        Self::default().replay_all(events)
+    }
+
+    /// Applies a whole journal in `seq` order to this empty world.
+    pub fn replay_all(mut self, events: Vec<Event>) -> Result<Self, Rejection> {
         Self::check_redactions(&events)?;
-        let mut world = Self::default();
         for event in events {
-            world.apply(event)?;
+            self.apply(event)?;
         }
-        world.check_complete()?;
-        Ok(world)
+        self.check_complete()?;
+        Ok(self)
     }
 
     /// Refuses a journal that records a redaction but still carries the content.
@@ -205,8 +233,10 @@ impl World {
         let registers_itself = matches!(&event.body,
             Body::SourceRegistered(s) if s.registered_source_id == *source);
         require(event.seq > self.head(), "seq_order");
+        let next = self.origin_head(&event.origin_id) + 1;
+        let skips = event.origin_seq > next;
         require(
-            event.origin_seq == self.origin_head(&event.origin_id) + 1,
+            event.origin_seq == next || (self.is_partial && skips),
             "origin_seq_order",
         );
         require(

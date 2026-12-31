@@ -6,7 +6,7 @@ use ekifo_core::{
     At, Diff, EpistemicKind, Evidence, Freshness, Lens, Neighborhood, RadarItem, RelationChange,
     Resolution, Signal, SourceHealth, ValueAxis, View, canonical::to_canonical,
 };
-use ekifo_store::{Replayed, Store};
+use ekifo_store::{Manifest, Replayed, Store};
 use serde_json::{Value, json};
 
 const MICROS_PER_SECOND: i64 = 1_000_000;
@@ -19,19 +19,44 @@ pub fn clean(text: &str) -> String {
     text.chars().map(shown).collect()
 }
 
-pub fn created(db: &Path, store: &Store) -> String {
+pub fn created(db: &Path, store: &Store, manifest: Option<&Manifest>) -> String {
     let world = store.world();
     format!(
-        "Created world \"{}\" at {}\n{} events, {} entities\n",
+        "Created world \"{}\" at {}\n{} events, {} entities\n{}",
         clean(store.name()),
         db.display(),
         world.events().len(),
         world.entities().len(),
+        manifest.map(left_out).unwrap_or_default(),
     )
 }
 
-pub fn exported(file: &Path, events: usize) -> String {
-    format!("Exported {events} events to {}\n", file.display())
+pub fn exported(file: &Path, manifest: &Manifest) -> String {
+    format!(
+        "Exported {} events to {}\n{}",
+        manifest.event_count,
+        file.display(),
+        left_out(manifest)
+    )
+}
+
+/// What a bundle does not carry. Empty when nothing is missing.
+fn left_out(manifest: &Manifest) -> String {
+    let omitted = &manifest.omitted;
+    let mut text = String::new();
+    if omitted.scope.is_some() {
+        text += &format!(
+            "Scoped copy. Left out: {} events, of which {} create artifacts and {} were redacted\n",
+            omitted.excluded_events, omitted.excluded_artifacts, omitted.excluded_secrets
+        );
+    }
+    if manifest.redacted_secrets > 0 {
+        text += &format!(
+            "Events included without their redacted content: {}\n",
+            manifest.redacted_secrets
+        );
+    }
+    text
 }
 
 pub fn replayed(replayed: &Replayed) -> String {

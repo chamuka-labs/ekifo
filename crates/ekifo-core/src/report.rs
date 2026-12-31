@@ -172,8 +172,11 @@ fn expected_properties(view: &View) -> BTreeSet<(String, String)> {
     let Some(Body::PolicyActivated(policy)) = view.policy_event().map(|event| &event.body) else {
         return BTreeSet::new();
     };
+    let world = view.world();
     let expected = policy.expected.iter();
     expected
+        // A scoped copy keeps whole policies, but nothing can be missing from an entity it left out.
+        .filter(|e| !world.is_partial() || world.entities().contains_key(&e.entity_id))
         .map(|e| (view.canonical(&e.entity_id).to_owned(), e.property.clone()))
         .collect()
 }

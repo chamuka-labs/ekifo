@@ -161,6 +161,76 @@ fn a_world_moves_through_a_bundle_unchanged() {
 }
 
 #[test]
+fn a_scoped_export_says_what_it_leaves_out() {
+    let dir = demo();
+    let here = dir.path();
+    let both = ["--entity", ROOM, "--kind", "intent.item"];
+    let repeated = ["--kind", "intent.item", "--entity", ROOM, "--entity", ROOM];
+    let bundle = text(here, &[&["export", "-"][..], &both].concat());
+    assert_eq!(
+        bundle,
+        text(here, &[&["export", "-"][..], &repeated].concat())
+    );
+
+    let exported = json(here, &[&["export", "part.ndjson"][..], &both].concat());
+    let manifest = &exported["manifest"];
+    assert_eq!(manifest["scope"]["entities"][0], ROOM);
+    assert_eq!(manifest["scope"]["kinds"][0], "intent.item");
+    assert_eq!(manifest["excluded_artifacts"], 1);
+    let excluded = manifest["excluded_events"].as_u64().unwrap();
+    assert_eq!(exported["events"].as_u64().unwrap() + excluded, 45);
+
+    let restored = text(here, &["--db", "part.db", "restore", "part.ndjson"]);
+    assert!(
+        restored.contains(&format!("Left out: {excluded} events")),
+        "{restored}"
+    );
+    assert_eq!(text(here, &["--db", "part.db", "export", "-"]), bundle);
+    let replayed = json(here, &["--db", "part.db", "replay"]);
+    assert_eq!(replayed["projections_repaired"], false);
+    let radar = json(here, &["--db", "part.db", "radar"]);
+    for item in radar["items"].as_array().unwrap() {
+        assert!(item["entity_name"].is_string(), "not in the copy: {item}");
+    }
+    let near = ["--db", "part.db", "world", "--entity", ROOM];
+    let nodes = |found: Value| found["neighborhood"]["nodes"].clone();
+    assert_eq!(
+        nodes(json(here, &near)),
+        nodes(json(here, &["world", "--entity", ROOM]))
+    );
+}
+
+#[test]
+fn an_export_reports_redacted_secrets() {
+    let dir = tempfile::tempdir().unwrap();
+    let here = dir.path();
+    let events = include_str!("../../../fixtures/golden-replay/events.ndjson");
+    let events = ekifo_store::parse_events(events).unwrap();
+    ekifo_store::Store::create_with(&here.join("golden.db"), "golden", events).unwrap();
+    let export = |file, kind| {
+        let args = ["--db", "golden.db", "export", file, "--kind", kind];
+        json(here, &args)["manifest"].clone()
+    };
+    let tasks = export("tasks.ndjson", "intent.item");
+    assert_eq!(tasks["excluded_secrets"], 1);
+    assert_eq!(tasks["redacted_secrets"], 0);
+    let spaces = export("spaces.ndjson", "physical.space");
+    assert_eq!(spaces["excluded_secrets"], 0);
+    assert_eq!(spaces["redacted_secrets"], 1);
+}
+
+#[test]
+fn a_scope_that_matches_nothing_known_writes_no_file() {
+    let dir = demo();
+    let here = dir.path();
+    let refused = refusal(here, &["export", "none.ndjson", "--entity", "nobody"]);
+    assert!(refused.contains("unknown_entity"), "{refused}");
+    let refused = refusal(here, &["export", "none.ndjson", "--kind", "rooms"]);
+    assert!(refused.contains("unknown_kind"), "{refused}");
+    assert!(!here.join("none.ndjson").exists());
+}
+
+#[test]
 fn a_missing_world_is_not_created_by_reading() {
     let dir = tempfile::tempdir().unwrap();
     assert!(refusal(dir.path(), &["radar"]).contains("no world"));
