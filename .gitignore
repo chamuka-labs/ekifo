@@ -1,0 +1,26 @@
+# Rust
+/target
+**/*.rs.bk
+
+# Node
+node_modules/
+dist/
+
+# SQLite world databases
+*.db
+*.db-*
+*.db.*
+*.sqlite
+*.sqlite-*
+
+# Local Ekifo state
+.ekifo/
+
+# Environment files
+.env
+.env.*
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.swp
