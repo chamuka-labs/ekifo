@@ -14,6 +14,7 @@ use crate::problem::{Problem, Rejection};
 pub const VOCABULARY_VERSION: &str = "v0";
 const JOURNAL_SCHEMA: &str = "journal-event.schema.json";
 const INGEST_SCHEMA: &str = "ndjson-ingest.schema.json";
+const RUN_MANIFEST_SCHEMA: &str = "run-manifest.schema.json";
 const ANNOTATIONS: [&str; 6] = ["$schema", "$id", "title", "description", "$defs", "then"];
 
 static V0: LazyLock<Contract> = LazyLock::new(Contract::load_v0);
@@ -119,6 +120,10 @@ impl Contract {
                 INGEST_SCHEMA,
                 include_str!("../../../schemas/v0/ndjson-ingest.schema.json"),
             ),
+            (
+                RUN_MANIFEST_SCHEMA,
+                include_str!("../../../schemas/v0/run-manifest.schema.json"),
+            ),
         ];
         let schemas: HashMap<_, Value> = sources
             .into_iter()
@@ -150,6 +155,10 @@ impl Contract {
         }
         Rejection::check(self.vocabulary.unknown_terms(structure_of(&canonical)))?;
         self.check_schema(record, INGEST_SCHEMA)
+    }
+
+    pub fn check_run_manifest(&self, manifest: &Value) -> Result<(), Rejection> {
+        self.check_schema(manifest, RUN_MANIFEST_SCHEMA)
     }
 
     fn check_record(&self, record: &Value, schema: &'static str) -> Result<(), Rejection> {

@@ -1,45 +1,14 @@
 //! The command as a user runs it.
 
-use std::path::Path;
-use std::process::{Command, Output};
+mod common;
+
 use std::time::{Duration, Instant};
 
+use common::{demo, json, refusal, text};
 use serde_json::Value;
-use tempfile::TempDir;
 
 const DEMO_BUDGET: Duration = Duration::from_secs(5);
 const ROOM: &str = "01ba60d3-3800-7cb5-891f-1dd0404877d1";
-
-fn ekifo(dir: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_ekifo"))
-        .current_dir(dir)
-        .args(args)
-        .output()
-        .unwrap()
-}
-
-fn text(dir: &Path, args: &[&str]) -> String {
-    let output = ekifo(dir, args);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(output.status.success(), "{args:?}: {stderr}");
-    String::from_utf8(output.stdout).unwrap()
-}
-
-fn json(dir: &Path, args: &[&str]) -> Value {
-    serde_json::from_str(&text(dir, &[args, &["--json"]].concat())).unwrap()
-}
-
-fn refusal(dir: &Path, args: &[&str]) -> String {
-    let output = ekifo(dir, args);
-    assert!(!output.status.success(), "{args:?} should fail");
-    String::from_utf8(output.stderr).unwrap()
-}
-
-fn demo() -> TempDir {
-    let dir = tempfile::tempdir().unwrap();
-    text(dir.path(), &["init", "--demo"]);
-    dir
-}
 
 #[test]
 fn the_demo_is_ready_within_its_budget() {

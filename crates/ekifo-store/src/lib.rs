@@ -4,6 +4,7 @@
 mod bundle;
 mod error;
 mod graph;
+mod ingest;
 mod journal;
 mod projection;
 mod scope;
@@ -21,6 +22,7 @@ use uuid::Uuid;
 use bundle::Bundle;
 pub use bundle::{Manifest, parse_events};
 pub use error::{Error, Result};
+pub use ingest::{Absence, Ingested};
 pub use scope::{Omitted, Scope};
 
 /// `EKIF` in ASCII, so other tools can tell what the file is.

@@ -9,7 +9,7 @@ import { isDeepStrictEqual } from 'node:util';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCHEMA_DIR = 'schemas/v0';
 const WORLDS = ['mini-lab', 'small-farm', 'golden-replay'];
-const SKIPPED_DIRS = new Set(['.git', 'node_modules', '.hq-tmp', 'target']);
+const SKIPPED_DIRS = new Set(['.git', '.ekifo', 'node_modules', '.hq-tmp', 'target']);
 const CURRENT_LENS = 'current';
 const DIRECT_KINDS = ['observed', 'reported'];
 const FORWARD_KINDS = ['predicted', 'intended', 'simulated'];

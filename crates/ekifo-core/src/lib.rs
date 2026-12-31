@@ -3,14 +3,17 @@
 //!
 //! Nothing here touches a database, a clock or the file system. Callers pass in events and instants.
 
+mod batch;
 pub mod canonical;
 mod contract;
+pub mod guard;
 mod model;
 mod problem;
 mod report;
 mod view;
 mod world;
 
+pub use batch::{Batch, MAX_BATCH_BYTES, RESERVED_KEY_PREFIX, Refusal};
 pub use contract::{Contract, Predicate, VOCABULARY_VERSION, Vocabulary};
 pub use model::{
     Assertion, Body, Claim, ConflictResolution, Draft, EpistemicKind, Event, Lens, Placement,

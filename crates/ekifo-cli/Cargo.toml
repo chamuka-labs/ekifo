@@ -21,6 +21,8 @@ ekifo-core.workspace = true
 ekifo-store.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
+ekifo-adapters.workspace = true
 tempfile.workspace = true

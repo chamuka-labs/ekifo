@@ -1,0 +1,110 @@
+# Bringing in data
+
+Ekifo takes in candidates as NDJSON, one `ekifo.ingest.v0` record per line
+([schema](../schemas/v0/ndjson-ingest.schema.json)). The decisions behind this
+page are [ADR-004](decisions/ADR-004-journal-envelope-idempotency-and-redaction.md)
+and [ADR-007](decisions/ADR-007-adapter-ndjson-and-harvester-contract.md).
+
+## Batches
+
+`ekifo ingest --source <id> <file>` reads one batch. Use `-` for standard input.
+
+- A batch is accepted or refused as a whole. It holds at most 8 MiB, comes from
+  one source, and its records all carry the same `batch` value or none.
+- A refusal names a line and a code, never the input itself.
+- The first record of a new source is its own `source.registered`.
+- Record keys that start with `ekifo.` are reserved.
+
+A record is identified by its source, key, revision and part. Sending it again
+changes nothing. Sending other content under the same identity is a
+`record_conflict`. Send a new revision for every change, including a change
+back to an earlier value.
+
+### Missing records
+
+| Batch | A record it does not list |
+| --- | --- |
+| No `batch` value, or `partial` | Means nothing |
+| `complete` | Every assertion of that record is retracted |
+
+Complete means complete for the whole source. A tool that exports several kinds
+of record separately needs one source for each. Entities are never removed, only
+the assertions about them.
+
+Every snapshot needs its own `batch_id`. A complete batch that was applied
+before, or that lists an older revision than the world holds, adds records but
+retracts nothing. Send complete batches in order all the same: an old one that
+arrives late for the first time and lists no outdated revision looks current. Reusing the ID of a complete batch for other content is a
+`batch_conflict`.
+
+A retracted record stays retracted when the same revision is listed again. The
+result counts these as `still_retracted`. A new revision brings the record back.
+
+## Drop folder
+
+`ekifo harvest <dir>` ingests every `*.ndjson` file in a folder, in name order.
+Write a file under another name, such as `batch.ndjson.tmp`, and rename it when
+it is whole. Hidden files, links, folders and other names are left alone.
+
+Each file moves to `_staging/` and is then either
+
+- ingested and **removed**, because its records are now in the journal, or
+- moved to `_quarantine/` as `<id>.rejected`, with the reason in `<id>.json`.
+
+One bad file does not stop the others, and the command still succeeds. Check
+`quarantined` in the `--json` output. If the database cannot be written, the
+file stays in `_staging/` and the next harvest picks it up.
+
+**A quarantined file keeps its original content, including any secret in it.**
+The folder is readable by its owner only. The reason file and all output leave
+out the content, and also the file name when it looks unsafe. Removing
+quarantined files is up to you.
+
+| Code | Reason |
+| --- | --- |
+| `oversized` | Larger than 8 MiB |
+| `secret_pattern` | Something looks like a credential, in the text or behind JSON escapes |
+| `invalid_utf8`, `malformed_json`, `empty_batch` | Not NDJSON |
+| `unreadable`, `not_a_file` | The file could not be read |
+| `batch_mismatch`, `source_mismatch` | Records disagree about their batch or source |
+| Others | The record breaks the contract, for example `schema_violation`, `content_hash_mismatch` or `unknown_entity` |
+
+The secret check also covers `ekifo ingest`. It knows common shapes only, so do
+not rely on it.
+
+## Mappers
+
+`ekifo-map` turns a snapshot of another tool into a batch on standard output. It
+only reads its input, and the engine knows nothing about it.
+
+```
+ekifo-map hq-snapshot --source src:tasks --exported-at 2030-01-31T08:00:00Z --complete tasks.json
+ekifo-map run-manifest --source src:runs run-manifest.json
+```
+
+- `hq-snapshot` reads a JSON list of tasks, or an object with a `tasks` list. It
+  uses `id`, `title`, `status`, `version`, `updated_at`, `depends_on` and
+  `initiative_id`, and ignores everything else. Titles are copied as they are.
+  Pass `--complete` only when the file holds every task of the source. An empty
+  complete snapshot is refused.
+- `run-manifest` reads an
+  [`ekifo.run_manifest.v0`](../schemas/v0/run-manifest.schema.json) file. It
+  declares the entities that the manifest names. Pass `--known <id>` for each
+  one that another source has declared already, and `--revision <n>` to correct
+  a manifest you sent before.
+
+Both register their source as unmonitored.
+
+## Seed a local world
+
+Real data stays on your machine. Keep it under `.ekifo/`, which Git ignores:
+
+```
+mkdir -p .ekifo/drop
+ekifo init --name genesis
+ekifo-map hq-snapshot --source src:tasks --exported-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --complete .ekifo/tasks.json > .ekifo/drop/tasks.tmp &&
+  mv .ekifo/drop/tasks.tmp .ekifo/drop/tasks.ndjson
+ekifo harvest .ekifo/drop
+ekifo radar
+```

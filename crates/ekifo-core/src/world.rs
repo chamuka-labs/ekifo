@@ -197,6 +197,28 @@ impl World {
         self.by_record.get(record).map(|&i| &self.events[i])
     }
 
+    /// The latest revision recorded for the same source, key and part as `record`.
+    pub fn latest_revision(&self, record: &RecordId) -> Option<i64> {
+        let last = *self.revisions.get(&record_part(record))?.last()?;
+        Some(self.events[last].record.record_rev)
+    }
+
+    /// Assertions of one source that nothing has retracted, with their records.
+    pub fn standing_assertions(&self, source_id: &str) -> impl Iterator<Item = (&RecordId, &str)> {
+        let events = self.by_source.get(source_id).into_iter().flatten();
+        events
+            .filter(|index| !self.retracted.contains(index))
+            .filter_map(|&index| {
+                let event = &self.events[index];
+                Some((&event.record, event.assertion()?.assertion_id.as_str()))
+            })
+    }
+
+    pub fn is_retracted(&self, assertion_id: &str) -> bool {
+        let index = self.assertions.get(assertion_id);
+        index.is_some_and(|index| self.retracted.contains(index))
+    }
+
     pub fn find_event(&self, event_id: &str) -> Option<&Event> {
         self.by_event_id.get(event_id).map(|&i| &self.events[i])
     }

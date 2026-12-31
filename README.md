@@ -19,6 +19,8 @@ cargo run -p ekifo-cli -- diff          # what the journal changed, with its evi
 | `diff` | Compares two journal positions |
 | `replay` | Replays the journal, checks every digest and repairs projections that differ |
 | `export`, `import` | Moves a journal in a bundle that is byte-for-byte repeatable. `import` is also called `restore` |
+| `ingest` | Appends a batch of NDJSON candidates from one source |
+| `harvest` | Ingests the batches in a drop folder and quarantines the bad ones |
 
 Every command takes `--db <file>` and `--json`. Queries are about the present unless you give
 `--valid-at`, `--known-at` and `--evaluated-at` together
@@ -53,12 +55,23 @@ Ekifo knows a secret only by its redaction, so redact before you share a bundle.
 manifest and refuses a bundle that does not match it. The restored world remembers what it lacks and
 repeats it when you export it again.
 
+## Bring in data
+
+```
+ekifo ingest --source src:probe readings.ndjson
+ekifo harvest .ekifo/drop
+```
+
+[docs/ingest.md](docs/ingest.md) describes batches, what a missing record means, the drop folder and
+the mappers for task snapshots and run manifests.
+
 ## Crates
 
 | Crate | Role |
 | --- | --- |
 | `ekifo-core` | Vocabulary, events, reducer, resolver and traversal. No database, clock or I/O |
 | `ekifo-store` | The append-only SQLite journal, projections, graph rules, redaction and bundles |
-| `ekifo-cli` | The `ekifo` command |
+| `ekifo-cli` | The `ekifo` command, including the drop folder harvester |
+| `ekifo-adapters` | `ekifo-map`, which maps snapshots of other tools to ingest batches. The engine does not depend on it |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks to run.

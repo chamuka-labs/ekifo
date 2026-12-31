@@ -1,6 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["crates/ekifo-core", "crates/ekifo-store", "crates/ekifo-cli"]
+members = [
+    "crates/ekifo-core",
+    "crates/ekifo-store",
+    "crates/ekifo-cli",
+    "crates/ekifo-adapters",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -14,6 +19,7 @@ publish = false
 unsafe_code = "forbid"
 
 [workspace.dependencies]
+ekifo-adapters = { path = "crates/ekifo-adapters" }
 ekifo-core = { path = "crates/ekifo-core" }
 ekifo-store = { path = "crates/ekifo-store" }
 clap = { version = "4.6", features = ["derive"] }
