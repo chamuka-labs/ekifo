@@ -1,0 +1,32 @@
+{
+  "schema": "ekifo.run_manifest.v0",
+  "run_ref": "01ba60d3-3800-787c-8cd8-70993fe353eb",
+  "experiment_ref": "01ba60d3-3800-78fe-82fa-5011d314b930",
+  "node_ref": "01ba60d3-3800-7179-8324-169b915b3f38",
+  "device_refs": [
+    "01ba60d3-3800-7267-8622-c15057c8ab70"
+  ],
+  "started_us": 1900000480000000,
+  "ended_us": 1900000600000000,
+  "duration_s": 120,
+  "status": "succeeded",
+  "metrics": [
+    {
+      "name": "throughput.tokens_per_second",
+      "value": 18.5,
+      "unit": "{token}/s"
+    }
+  ],
+  "power": {
+    "mean_mw": 41500,
+    "peak_mw": 52000
+  },
+  "artifacts": [
+    {
+      "artifact_ref": "01ba60d3-3800-798e-81d6-cd1c94e6661b",
+      "path": "artifacts/report-001.md",
+      "sha256": "188259b9e35eb7836b0d19ef10c9dfab9bc1c5fc9f9fcc43910751aa713b1859",
+      "bytes": 74
+    }
+  ]
+}

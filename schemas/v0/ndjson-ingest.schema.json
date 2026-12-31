@@ -1,0 +1,379 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/chamuka-labs/ekifo/schemas/v0/ndjson-ingest.schema.json",
+  "title": "Ekifo v0 NDJSON ingest candidate record",
+  "description": "One line of input to ekifo ingest or ekifo harvest. The journal assigns origin, sequence, event id, ingest time and digest.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "event_type",
+    "source_id",
+    "record_key",
+    "record_rev",
+    "record_part",
+    "record_order",
+    "content_hash",
+    "payload"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ekifo.ingest.v0"
+    },
+    "event_type": {
+      "enum": [
+        "entity.created",
+        "entity.aliased",
+        "relation.added",
+        "observation.recorded",
+        "component.set",
+        "assertion.retracted",
+        "source.registered"
+      ]
+    },
+    "source_id": {
+      "$ref": "journal-event.schema.json#/$defs/source_id"
+    },
+    "record_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "record_rev": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "record_part": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "record_order": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "content_hash": {
+      "$ref": "journal-event.schema.json#/$defs/content_hash"
+    },
+    "batch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "batch_id",
+        "completeness"
+      ],
+      "properties": {
+        "batch_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "completeness": {
+          "enum": [
+            "complete",
+            "partial"
+          ]
+        }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "structure",
+        "content"
+      ],
+      "properties": {
+        "structure": {
+          "type": "object"
+        },
+        "content": {
+          "type": "object"
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "entity.created"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "$ref": "journal-event.schema.json#/$defs/structure_entity_created"
+              },
+              "content": {
+                "$ref": "journal-event.schema.json#/$defs/content_entity_created"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "entity.aliased"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "$ref": "journal-event.schema.json#/$defs/structure_entity_aliased"
+              },
+              "content": {
+                "$ref": "journal-event.schema.json#/$defs/content_entity_aliased"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "relation.added"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "assertion_id",
+                  "subject_id",
+                  "predicate",
+                  "object_id",
+                  "epistemic_kind",
+                  "quality",
+                  "valid_from_us",
+                  "derivation_inputs"
+                ],
+                "properties": {
+                  "assertion_id": {
+                    "$ref": "journal-event.schema.json#/$defs/assertion_id"
+                  },
+                  "subject_id": {
+                    "$ref": "journal-event.schema.json#/$defs/entity_id"
+                  },
+                  "predicate": {
+                    "enum": [
+                      "contains",
+                      "part_of",
+                      "runs_on",
+                      "measures",
+                      "depends_on",
+                      "contributes_to",
+                      "produced",
+                      "tests",
+                      "references",
+                      "located_in"
+                    ]
+                  },
+                  "object_id": {
+                    "$ref": "journal-event.schema.json#/$defs/entity_id"
+                  },
+                  "epistemic_kind": {
+                    "$ref": "journal-event.schema.json#/$defs/epistemic_kind"
+                  },
+                  "quality": {
+                    "enum": [
+                      "good",
+                      "suspect",
+                      "bad",
+                      "unrated"
+                    ]
+                  },
+                  "valid_from_us": {
+                    "$ref": "journal-event.schema.json#/$defs/timestamp_us"
+                  },
+                  "valid_to_us": {
+                    "anyOf": [
+                      {
+                        "$ref": "journal-event.schema.json#/$defs/timestamp_us"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "derivation_inputs": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "journal-event.schema.json#/$defs/assertion_id"
+                    },
+                    "uniqueItems": true
+                  },
+                  "derivation_rule": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "source_time": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "text",
+                      "precision"
+                    ],
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "precision": {
+                        "enum": [
+                          "microsecond",
+                          "second",
+                          "minute",
+                          "hour",
+                          "day"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "$ref": "journal-event.schema.json#/$defs/derivation_provenance"
+              },
+              "content": {
+                "$ref": "journal-event.schema.json#/$defs/content_relation_added"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "observation.recorded"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "$ref": "journal-event.schema.json#/$defs/structure_observation_recorded"
+              },
+              "content": {
+                "$ref": "journal-event.schema.json#/$defs/content_observation_recorded"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "component.set"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "$ref": "journal-event.schema.json#/$defs/structure_component_set"
+              },
+              "content": {
+                "$ref": "journal-event.schema.json#/$defs/content_component_set"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "assertion.retracted"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "$ref": "journal-event.schema.json#/$defs/structure_assertion_retracted"
+              },
+              "content": {
+                "$ref": "journal-event.schema.json#/$defs/content_assertion_retracted"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "source.registered"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "$ref": "journal-event.schema.json#/$defs/structure_source_registered"
+              },
+              "content": {
+                "$ref": "journal-event.schema.json#/$defs/content_source_registered"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

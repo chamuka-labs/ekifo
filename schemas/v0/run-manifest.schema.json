@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/chamuka-labs/ekifo/schemas/v0/run-manifest.schema.json",
+  "title": "Ekifo v0 external run manifest",
+  "description": "Product-neutral record of one compute or benchmark run. Power is integer milliwatts and duration is integer seconds.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "run_ref",
+    "experiment_ref",
+    "node_ref",
+    "device_refs",
+    "started_us",
+    "ended_us",
+    "duration_s",
+    "status",
+    "metrics",
+    "power",
+    "artifacts"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ekifo.run_manifest.v0"
+    },
+    "run_ref": {
+      "$ref": "journal-event.schema.json#/$defs/entity_id"
+    },
+    "experiment_ref": {
+      "$ref": "journal-event.schema.json#/$defs/entity_id"
+    },
+    "node_ref": {
+      "$ref": "journal-event.schema.json#/$defs/entity_id"
+    },
+    "device_refs": {
+      "type": "array",
+      "items": {
+        "$ref": "journal-event.schema.json#/$defs/entity_id"
+      },
+      "uniqueItems": true
+    },
+    "started_us": {
+      "$ref": "journal-event.schema.json#/$defs/timestamp_us"
+    },
+    "ended_us": {
+      "$ref": "journal-event.schema.json#/$defs/timestamp_us"
+    },
+    "duration_s": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "status": {
+      "enum": [
+        "succeeded",
+        "failed",
+        "aborted"
+      ]
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "value",
+          "unit"
+        ],
+        "properties": {
+          "name": {
+            "$ref": "journal-event.schema.json#/$defs/property"
+          },
+          "value": {
+            "type": "number"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "power": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mean_mw",
+            "peak_mw"
+          ],
+          "properties": {
+            "mean_mw": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "peak_mw": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "artifact_ref",
+          "path",
+          "sha256",
+          "bytes"
+        ],
+        "properties": {
+          "artifact_ref": {
+            "$ref": "journal-event.schema.json#/$defs/entity_id"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,154 @@
+{
+  "schema": "ekifo.resolution_snapshots.v0",
+  "journal": "events.ndjson",
+  "redelivered_origin_seqs": [],
+  "snapshots": [
+    {
+      "id": "stale-temperature",
+      "covers": [
+        "stale"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-7cb5-891f-1dd0404877d1",
+        "property": "room.temperature",
+        "valid_at_us": 1900001980000000,
+        "known_at_seq": 45,
+        "evaluated_at_us": 1900001980000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 22.4,
+          "unit": "Cel"
+        },
+        "freshness": {
+          "status": "Stale",
+          "since_us": 1900000480000000
+        },
+        "source_health": {
+          "status": "Unreachable",
+          "since_us": 1900000480000000
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "node-state-conflict",
+      "covers": [
+        "conflict"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-7179-8324-169b915b3f38",
+        "property": "node.state",
+        "valid_at_us": 1900001980000000,
+        "known_at_seq": 45,
+        "evaluated_at_us": 1900001980000000
+      },
+      "expect": {
+        "value": {
+          "status": "Conflict",
+          "candidates": [
+            {
+              "assertion_id": "as:node-state-monitor",
+              "source_id": "src:node-monitor",
+              "value": "idle",
+              "unit": null,
+              "epistemic_kind": "observed"
+            },
+            {
+              "assertion_id": "as:node-state-operator",
+              "source_id": "src:operator-log",
+              "value": "busy",
+              "unit": null,
+              "epistemic_kind": "reported"
+            }
+          ]
+        },
+        "freshness": {
+          "status": "Fresh"
+        },
+        "source_health": {
+          "status": "Reachable"
+        }
+      }
+    },
+    {
+      "id": "run-002-power-gap",
+      "covers": [
+        "gap"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-7df1-81b4-fcf27b77fa90",
+        "property": "run.mean_power",
+        "valid_at_us": 1900001980000000,
+        "known_at_seq": 45,
+        "evaluated_at_us": 1900001980000000
+      },
+      "expect": {
+        "value": {
+          "status": "Unknown"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        }
+      }
+    },
+    {
+      "id": "task-status-reverted",
+      "covers": [
+        "status-revert"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-7007-86fb-c4eb42a55e83",
+        "property": "intent.status",
+        "valid_at_us": 1900001980000000,
+        "known_at_seq": 45,
+        "evaluated_at_us": 1900001980000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": "todo",
+          "unit": null
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "reported"
+      }
+    },
+    {
+      "id": "task-status-while-doing",
+      "covers": [
+        "status-revert"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-7007-86fb-c4eb42a55e83",
+        "property": "intent.status",
+        "valid_at_us": 1900000360000000,
+        "known_at_seq": 45,
+        "evaluated_at_us": 1900001980000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": "doing",
+          "unit": null
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "reported"
+      }
+    }
+  ]
+}

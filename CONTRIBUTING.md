@@ -1,0 +1,46 @@
+# Contributing to Ekifo
+
+Ekifo is a local-first, bitemporal world engine written in Rust with a
+TypeScript web UI. It is an MIT licensed project from Chamuka Labs.
+
+## Before you start
+
+Read the decision records in [docs/decisions](docs/decisions/README.md). A
+change that contradicts an accepted record needs a new record that supersedes
+it, in the same pull request or before it.
+
+## Flow
+
+1. Branch from `main`.
+2. Make one focused change. Add or update tests with it.
+3. Run the checks that apply locally. Today that is the hygiene check in
+   [.github/workflows/hygiene.yml](.github/workflows/hygiene.yml): copy the
+   body of its `run` block into a shell at the repository root. As Rust and
+   TypeScript code lands, also run `cargo fmt --check`, `cargo clippy`,
+   `cargo test`, and the web UI's type check and tests.
+4. Open a pull request that says what changed, why, and how you verified it.
+
+Everything must build and test on your own machine. Tests must not need network
+access, a hosted service or another repository.
+
+## Public repository rules
+
+Everything you commit is public and stays in history. Never include:
+
+- names of real people, or personal email addresses
+- real hostnames, LAN or VPN IP addresses, or home directory paths
+- tokens, passwords, keys or other credentials
+- private data, including real world databases, journals or logs
+- links or references into private notes, workspaces or repositories
+
+Use generic placeholders such as `actor-a`, `host.example`, `192.0.2.10` (a
+documentation address) and synthetic fixtures.
+
+The hygiene check catches common patterns only. It cannot recognize a person's
+name, so read your own diff before you push.
+
+## Licensing
+
+Contributions of code, documentation and schemas are accepted under the MIT
+License. Synthetic fixtures are contributed under CC0-1.0. See
+[NOTICE](NOTICE).

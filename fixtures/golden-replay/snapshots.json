@@ -1,0 +1,852 @@
+{
+  "schema": "ekifo.resolution_snapshots.v0",
+  "journal": "events.ndjson",
+  "redelivered_origin_seqs": [
+    14,
+    17,
+    22,
+    27,
+    39,
+    42
+  ],
+  "snapshots": [
+    {
+      "id": "current-ignores-non-evidence",
+      "covers": [
+        "epistemic-separation"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.temperature",
+        "valid_at_us": 1900000390000000,
+        "known_at_seq": 20,
+        "evaluated_at_us": 1900000390000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 21.5,
+          "unit": "Cel"
+        },
+        "freshness": {
+          "status": "Fresh"
+        },
+        "source_health": {
+          "status": "Reachable"
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "lens-predicted",
+      "covers": [
+        "epistemic-separation"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.temperature",
+        "lens": "predicted",
+        "valid_at_us": 1900000600000000,
+        "known_at_seq": 28,
+        "evaluated_at_us": 1900000600000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 30,
+          "unit": "Cel"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "Reachable"
+        },
+        "epistemic_kind": "predicted"
+      }
+    },
+    {
+      "id": "lens-intended",
+      "covers": [
+        "epistemic-separation"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.temperature",
+        "lens": "intended",
+        "valid_at_us": 1900000600000000,
+        "known_at_seq": 28,
+        "evaluated_at_us": 1900000600000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 22,
+          "unit": "Cel"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "intended"
+      }
+    },
+    {
+      "id": "lens-simulated",
+      "covers": [
+        "epistemic-separation"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.temperature",
+        "lens": "simulated",
+        "valid_at_us": 1900000600000000,
+        "known_at_seq": 28,
+        "evaluated_at_us": 1900000600000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 40,
+          "unit": "Cel"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "Reachable"
+        },
+        "epistemic_kind": "simulated"
+      }
+    },
+    {
+      "id": "conflict-open",
+      "covers": [
+        "conflict"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.temperature",
+        "valid_at_us": 1900000600000000,
+        "known_at_seq": 21,
+        "evaluated_at_us": 1900000600000000
+      },
+      "expect": {
+        "value": {
+          "status": "Conflict",
+          "candidates": [
+            {
+              "assertion_id": "as:temp-operator-1",
+              "source_id": "src:operator-log",
+              "value": 24,
+              "unit": "Cel",
+              "epistemic_kind": "reported"
+            },
+            {
+              "assertion_id": "as:temp-sensor",
+              "source_id": "src:sensor-a",
+              "value": 21.5,
+              "unit": "Cel",
+              "epistemic_kind": "observed"
+            }
+          ]
+        },
+        "freshness": {
+          "status": "Fresh"
+        },
+        "source_health": {
+          "status": "Reachable"
+        }
+      }
+    },
+    {
+      "id": "conflict-resolved",
+      "covers": [
+        "conflict-resolved"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.temperature",
+        "valid_at_us": 1900000600000000,
+        "known_at_seq": 22,
+        "evaluated_at_us": 1900000600000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 21.5,
+          "unit": "Cel"
+        },
+        "freshness": {
+          "status": "Fresh"
+        },
+        "source_health": {
+          "status": "Reachable"
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "before-reopen",
+      "covers": [
+        "conflict-resolved",
+        "GEN-04"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.temperature",
+        "valid_at_us": 1900001260000000,
+        "known_at_seq": 22,
+        "evaluated_at_us": 1900001260000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 21.5,
+          "unit": "Cel"
+        },
+        "freshness": {
+          "status": "Stale",
+          "since_us": 1900000900000000
+        },
+        "source_health": {
+          "status": "Unreachable",
+          "since_us": 1900000900000000
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "conflict-reopened",
+      "covers": [
+        "conflict-reopened"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.temperature",
+        "valid_at_us": 1900001260000000,
+        "known_at_seq": 23,
+        "evaluated_at_us": 1900001260000000
+      },
+      "expect": {
+        "value": {
+          "status": "Conflict",
+          "candidates": [
+            {
+              "assertion_id": "as:temp-operator-2",
+              "source_id": "src:operator-log",
+              "value": 25,
+              "unit": "Cel",
+              "epistemic_kind": "reported"
+            },
+            {
+              "assertion_id": "as:temp-sensor",
+              "source_id": "src:sensor-a",
+              "value": 21.5,
+              "unit": "Cel",
+              "epistemic_kind": "observed"
+            }
+          ]
+        },
+        "freshness": {
+          "status": "Fresh"
+        },
+        "source_health": {
+          "status": "Unreachable",
+          "since_us": 1900000900000000
+        }
+      }
+    },
+    {
+      "id": "backfill-not-yet-known",
+      "covers": [
+        "GEN-03",
+        "GEN-04"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.temperature",
+        "valid_at_us": 1900000270000000,
+        "known_at_seq": 27,
+        "evaluated_at_us": 1900001800000000
+      },
+      "expect": {
+        "value": {
+          "status": "Unknown"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        }
+      }
+    },
+    {
+      "id": "backfill-known",
+      "covers": [
+        "GEN-03",
+        "GEN-04"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.temperature",
+        "valid_at_us": 1900000270000000,
+        "known_at_seq": 28,
+        "evaluated_at_us": 1900001800000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 20,
+          "unit": "Cel"
+        },
+        "freshness": {
+          "status": "Stale",
+          "since_us": 1900000840000000
+        },
+        "source_health": {
+          "status": "Reachable"
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "evaluated-early",
+      "covers": [
+        "GEN-04"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.temperature",
+        "valid_at_us": 1900000600000000,
+        "known_at_seq": 22,
+        "evaluated_at_us": 1900000720000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 21.5,
+          "unit": "Cel"
+        },
+        "freshness": {
+          "status": "Fresh"
+        },
+        "source_health": {
+          "status": "Reachable"
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "evaluated-late",
+      "covers": [
+        "GEN-04"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.temperature",
+        "valid_at_us": 1900000600000000,
+        "known_at_seq": 22,
+        "evaluated_at_us": 1900003600000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 21.5,
+          "unit": "Cel"
+        },
+        "freshness": {
+          "status": "Stale",
+          "since_us": 1900000900000000
+        },
+        "source_health": {
+          "status": "Unreachable",
+          "since_us": 1900000900000000
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "alias-not-yet-known",
+      "covers": [
+        "alias"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.co2",
+        "valid_at_us": 1900002400000000,
+        "known_at_seq": 30,
+        "evaluated_at_us": 1900002400000000
+      },
+      "expect": {
+        "value": {
+          "status": "Unknown"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        }
+      }
+    },
+    {
+      "id": "alias-joins",
+      "covers": [
+        "alias"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.co2",
+        "valid_at_us": 1900002400000000,
+        "known_at_seq": 31,
+        "evaluated_at_us": 1900002400000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 600,
+          "unit": "ppm"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "future-observation-clamped",
+      "covers": [
+        "clock-skew"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.pressure",
+        "valid_at_us": 1900006000000000,
+        "known_at_seq": 32,
+        "evaluated_at_us": 1900006000000000
+      },
+      "expect": {
+        "value": {
+          "status": "Unknown"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        }
+      }
+    },
+    {
+      "id": "before-correction",
+      "covers": [
+        "correction"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.co_level",
+        "valid_at_us": 1900002400000000,
+        "known_at_seq": 33,
+        "evaluated_at_us": 1900002400000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 5,
+          "unit": "ppm"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "after-correction",
+      "covers": [
+        "correction"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.co_level",
+        "valid_at_us": 1900002400000000,
+        "known_at_seq": 34,
+        "evaluated_at_us": 1900002400000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 7,
+          "unit": "ppm"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "resolution-holds",
+      "covers": [
+        "resolution-lifted"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.light",
+        "valid_at_us": 1900002400000000,
+        "known_at_seq": 37,
+        "evaluated_at_us": 1900002400000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 100,
+          "unit": "lx"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "Reachable"
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "resolution-lifted-by-retraction",
+      "covers": [
+        "resolution-lifted"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.light",
+        "valid_at_us": 1900002400000000,
+        "known_at_seq": 38,
+        "evaluated_at_us": 1900002400000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 200,
+          "unit": "lx"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "reported"
+      }
+    },
+    {
+      "id": "status-first-todo",
+      "covers": [
+        "status-revert",
+        "GEN-03"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-754a-849f-165eb1c6e4f2",
+        "property": "intent.status",
+        "valid_at_us": 1900000090000000,
+        "known_at_seq": 28,
+        "evaluated_at_us": 1900001800000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": "todo",
+          "unit": null
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "reported"
+      }
+    },
+    {
+      "id": "status-doing",
+      "covers": [
+        "status-revert",
+        "GEN-03"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-754a-849f-165eb1c6e4f2",
+        "property": "intent.status",
+        "valid_at_us": 1900000150000000,
+        "known_at_seq": 28,
+        "evaluated_at_us": 1900001800000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": "doing",
+          "unit": null
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "reported"
+      }
+    },
+    {
+      "id": "status-reverted-todo",
+      "covers": [
+        "status-revert",
+        "GEN-01",
+        "GEN-02"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-754a-849f-165eb1c6e4f2",
+        "property": "intent.status",
+        "valid_at_us": 1900000600000000,
+        "known_at_seq": 28,
+        "evaluated_at_us": 1900001800000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": "todo",
+          "unit": null
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "reported"
+      }
+    },
+    {
+      "id": "status-before-revert-known",
+      "covers": [
+        "status-revert",
+        "GEN-04"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-754a-849f-165eb1c6e4f2",
+        "property": "intent.status",
+        "valid_at_us": 1900000600000000,
+        "known_at_seq": 15,
+        "evaluated_at_us": 1900001800000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": "doing",
+          "unit": null
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "reported"
+      }
+    },
+    {
+      "id": "inferred-visible",
+      "covers": [
+        "retraction"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.humidity",
+        "valid_at_us": 1900001800000000,
+        "known_at_seq": 24,
+        "evaluated_at_us": 1900001800000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 50,
+          "unit": "%"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "Reachable"
+        },
+        "epistemic_kind": "inferred"
+      }
+    },
+    {
+      "id": "inferred-retracted",
+      "covers": [
+        "retraction"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.humidity",
+        "valid_at_us": 1900001800000000,
+        "known_at_seq": 25,
+        "evaluated_at_us": 1900001800000000
+      },
+      "expect": {
+        "value": {
+          "status": "Unknown"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        }
+      }
+    },
+    {
+      "id": "redacted-after",
+      "covers": [
+        "redaction",
+        "GEN-01"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.note",
+        "valid_at_us": 1900001800000000,
+        "known_at_seq": 28,
+        "evaluated_at_us": 1900001800000000
+      },
+      "expect": {
+        "value": {
+          "status": "Redacted"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "reported"
+      }
+    },
+    {
+      "id": "redacted-even-as-of-earlier",
+      "covers": [
+        "redaction"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.note",
+        "valid_at_us": 1900001800000000,
+        "known_at_seq": 26,
+        "evaluated_at_us": 1900001800000000
+      },
+      "expect": {
+        "value": {
+          "status": "Redacted"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "reported"
+      }
+    },
+    {
+      "id": "later-resolution-reverses-choice",
+      "covers": [
+        "resolution-superseded"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.temperature",
+        "valid_at_us": 1900000600000000,
+        "known_at_seq": 39,
+        "evaluated_at_us": 1900000600000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 24,
+          "unit": "Cel"
+        },
+        "freshness": {
+          "status": "Fresh"
+        },
+        "source_health": {
+          "status": "NotMonitored"
+        },
+        "epistemic_kind": "reported"
+      }
+    },
+    {
+      "id": "observed-wins-before-explicit-choice",
+      "covers": [
+        "epistemic-separation"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.humidity",
+        "valid_at_us": 1900002640000000,
+        "known_at_seq": 41,
+        "evaluated_at_us": 1900002640000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 35,
+          "unit": "%"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "Reachable"
+        },
+        "epistemic_kind": "observed"
+      }
+    },
+    {
+      "id": "explicit-resolution-chooses-inferred",
+      "covers": [
+        "resolution-selects-inferred"
+      ],
+      "query": {
+        "entity_id": "01ba60d3-3800-780b-804e-6841936d5cee",
+        "property": "room.humidity",
+        "valid_at_us": 1900002640000000,
+        "known_at_seq": 42,
+        "evaluated_at_us": 1900002640000000
+      },
+      "expect": {
+        "value": {
+          "status": "Known",
+          "value": 48,
+          "unit": "%"
+        },
+        "freshness": {
+          "status": "NotApplicable"
+        },
+        "source_health": {
+          "status": "Reachable"
+        },
+        "epistemic_kind": "inferred"
+      }
+    }
+  ]
+}

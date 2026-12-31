@@ -1,0 +1,263 @@
+{
+  "vocabulary_version": "v0",
+  "kinds": [
+    {
+      "id": "person.actor",
+      "description": "A person or automated actor that does or reports things."
+    },
+    {
+      "id": "physical.space",
+      "description": "A physical place or zone."
+    },
+    {
+      "id": "physical.device",
+      "description": "A physical instrument, sensor, actuator or piece of equipment."
+    },
+    {
+      "id": "compute.node",
+      "description": "A machine that executes software."
+    },
+    {
+      "id": "software.service",
+      "description": "A running software service."
+    },
+    {
+      "id": "research.experiment",
+      "description": "A research question with a method."
+    },
+    {
+      "id": "research.run",
+      "description": "One execution of an experiment."
+    },
+    {
+      "id": "intent.item",
+      "description": "A goal, task or plan."
+    },
+    {
+      "id": "artifact.record",
+      "description": "A file or record that was produced or is referred to."
+    }
+  ],
+  "predicates": [
+    {
+      "id": "contains",
+      "description": "The subject spatially contains the object.",
+      "subject_kinds": [
+        "physical.space",
+        "physical.device"
+      ],
+      "object_kinds": [
+        "physical.space",
+        "physical.device",
+        "person.actor",
+        "artifact.record"
+      ],
+      "acyclic": true,
+      "input_aliases": [
+        {
+          "alias": "located_in",
+          "swaps_subject_and_object": true
+        }
+      ]
+    },
+    {
+      "id": "part_of",
+      "description": "The subject is a non-spatial part of the object.",
+      "subject_kinds": [
+        "physical.device",
+        "compute.node",
+        "software.service",
+        "research.run",
+        "intent.item",
+        "artifact.record"
+      ],
+      "object_kinds": [
+        "physical.device",
+        "compute.node",
+        "software.service",
+        "research.experiment",
+        "intent.item",
+        "artifact.record"
+      ],
+      "acyclic": true,
+      "input_aliases": []
+    },
+    {
+      "id": "runs_on",
+      "description": "The subject executes on the object.",
+      "subject_kinds": [
+        "software.service",
+        "research.run",
+        "compute.node"
+      ],
+      "object_kinds": [
+        "compute.node",
+        "physical.device"
+      ],
+      "acyclic": false,
+      "input_aliases": []
+    },
+    {
+      "id": "measures",
+      "description": "The subject produces readings about the object.",
+      "subject_kinds": [
+        "physical.device",
+        "software.service"
+      ],
+      "object_kinds": [
+        "physical.space",
+        "physical.device",
+        "compute.node",
+        "software.service",
+        "research.experiment",
+        "research.run"
+      ],
+      "acyclic": false,
+      "input_aliases": []
+    },
+    {
+      "id": "depends_on",
+      "description": "The subject needs the object.",
+      "subject_kinds": [
+        "physical.device",
+        "compute.node",
+        "software.service",
+        "research.experiment",
+        "research.run",
+        "intent.item"
+      ],
+      "object_kinds": [
+        "physical.device",
+        "compute.node",
+        "software.service",
+        "artifact.record",
+        "intent.item"
+      ],
+      "acyclic": true,
+      "input_aliases": []
+    },
+    {
+      "id": "contributes_to",
+      "description": "The subject advances the object.",
+      "subject_kinds": [
+        "person.actor",
+        "software.service",
+        "research.experiment",
+        "research.run",
+        "intent.item",
+        "artifact.record"
+      ],
+      "object_kinds": [
+        "intent.item",
+        "research.experiment"
+      ],
+      "acyclic": false,
+      "input_aliases": []
+    },
+    {
+      "id": "produced",
+      "description": "The subject created the object.",
+      "subject_kinds": [
+        "person.actor",
+        "software.service",
+        "research.experiment",
+        "research.run"
+      ],
+      "object_kinds": [
+        "artifact.record"
+      ],
+      "acyclic": false,
+      "input_aliases": []
+    },
+    {
+      "id": "tests",
+      "description": "The subject evaluates the object.",
+      "subject_kinds": [
+        "research.experiment",
+        "research.run"
+      ],
+      "object_kinds": [
+        "physical.device",
+        "compute.node",
+        "software.service",
+        "artifact.record"
+      ],
+      "acyclic": false,
+      "input_aliases": []
+    },
+    {
+      "id": "references",
+      "description": "The subject cites the object.",
+      "subject_kinds": [
+        "research.experiment",
+        "research.run",
+        "intent.item",
+        "artifact.record"
+      ],
+      "object_kinds": [
+        "person.actor",
+        "physical.space",
+        "physical.device",
+        "compute.node",
+        "software.service",
+        "research.experiment",
+        "research.run",
+        "intent.item",
+        "artifact.record"
+      ],
+      "acyclic": false,
+      "input_aliases": []
+    }
+  ],
+  "epistemic_kinds": [
+    "observed",
+    "reported",
+    "inferred",
+    "predicted",
+    "intended",
+    "simulated"
+  ],
+  "current_state_epistemic_kinds": [
+    "observed",
+    "reported",
+    "inferred"
+  ],
+  "event_types": [
+    "entity.created",
+    "entity.aliased",
+    "relation.added",
+    "observation.recorded",
+    "component.set",
+    "assertion.retracted",
+    "conflict.resolved",
+    "source.registered",
+    "policy.activated",
+    "payload.redacted"
+  ],
+  "resolution_axes": {
+    "value": [
+      "Known",
+      "Conflict",
+      "Unknown",
+      "Redacted"
+    ],
+    "freshness": [
+      "Fresh",
+      "Stale",
+      "NotApplicable"
+    ],
+    "source_health": [
+      "Reachable",
+      "Unreachable",
+      "NotMonitored"
+    ],
+    "epistemic_kind": [
+      "observed",
+      "reported",
+      "inferred",
+      "predicted",
+      "intended",
+      "simulated"
+    ]
+  }
+}

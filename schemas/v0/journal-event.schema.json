@@ -1,0 +1,1172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/chamuka-labs/ekifo/schemas/v0/journal-event.schema.json",
+  "title": "Ekifo v0 journal event envelope",
+  "description": "content_hash is SHA-256 over the RFC 8785 form of {structure, content} as first recorded; it is kept when content is redacted to null.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "seq",
+    "origin_id",
+    "origin_seq",
+    "event_id",
+    "ingested_us",
+    "event_type",
+    "source_id",
+    "record_key",
+    "record_rev",
+    "record_part",
+    "record_order",
+    "content_hash",
+    "payload"
+  ],
+  "properties": {
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "origin_id": {
+      "$ref": "#/$defs/origin_id"
+    },
+    "origin_seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "event_id": {
+      "$ref": "#/$defs/event_id"
+    },
+    "ingested_us": {
+      "$ref": "#/$defs/timestamp_us"
+    },
+    "event_type": {
+      "$ref": "#/$defs/event_type"
+    },
+    "source_id": {
+      "$ref": "#/$defs/source_id"
+    },
+    "record_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "record_rev": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "record_part": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "record_order": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "content_hash": {
+      "$ref": "#/$defs/content_hash"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "structure",
+        "content"
+      ],
+      "properties": {
+        "structure": {
+          "type": "object"
+        },
+        "content": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "entity.created"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "$ref": "#/$defs/structure_entity_created"
+              },
+              "content": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/content_entity_created"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "entity.aliased"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "$ref": "#/$defs/structure_entity_aliased"
+              },
+              "content": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/content_entity_aliased"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "relation.added"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "$ref": "#/$defs/structure_relation_added"
+              },
+              "content": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/content_relation_added"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "observation.recorded"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "$ref": "#/$defs/structure_observation_recorded"
+              },
+              "content": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/content_observation_recorded"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "component.set"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "$ref": "#/$defs/structure_component_set"
+              },
+              "content": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/content_component_set"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "assertion.retracted"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "$ref": "#/$defs/structure_assertion_retracted"
+              },
+              "content": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/content_assertion_retracted"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "conflict.resolved"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "$ref": "#/$defs/structure_conflict_resolved"
+              },
+              "content": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/content_conflict_resolved"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "source.registered"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "$ref": "#/$defs/structure_source_registered"
+              },
+              "content": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/content_source_registered"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "policy.activated"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "$ref": "#/$defs/structure_policy_activated"
+              },
+              "content": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/content_policy_activated"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "event_type"
+        ],
+        "properties": {
+          "event_type": {
+            "const": "payload.redacted"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "properties": {
+              "structure": {
+                "$ref": "#/$defs/structure_payload_redacted"
+              },
+              "content": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/content_payload_redacted"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "assertion_id": {
+      "type": "string",
+      "pattern": "^as:[a-z0-9][a-z0-9.-]*$"
+    },
+    "source_id": {
+      "type": "string",
+      "pattern": "^src:[a-z0-9][a-z0-9.-]*$"
+    },
+    "origin_id": {
+      "type": "string",
+      "pattern": "^origin:[a-z0-9][a-z0-9.-]*$"
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "property": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+    },
+    "timestamp_us": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "duration_us": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "content_hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "kind": {
+      "enum": [
+        "person.actor",
+        "physical.space",
+        "physical.device",
+        "compute.node",
+        "software.service",
+        "research.experiment",
+        "research.run",
+        "intent.item",
+        "artifact.record"
+      ]
+    },
+    "predicate": {
+      "enum": [
+        "contains",
+        "part_of",
+        "runs_on",
+        "measures",
+        "depends_on",
+        "contributes_to",
+        "produced",
+        "tests",
+        "references"
+      ]
+    },
+    "epistemic_kind": {
+      "enum": [
+        "observed",
+        "reported",
+        "inferred",
+        "predicted",
+        "intended",
+        "simulated"
+      ]
+    },
+    "event_type": {
+      "enum": [
+        "entity.created",
+        "entity.aliased",
+        "relation.added",
+        "observation.recorded",
+        "component.set",
+        "assertion.retracted",
+        "conflict.resolved",
+        "source.registered",
+        "policy.activated",
+        "payload.redacted"
+      ]
+    },
+    "entity_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "structure_entity_created": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity_id",
+        "kind"
+      ],
+      "properties": {
+        "entity_id": {
+          "$ref": "#/$defs/entity_id"
+        },
+        "kind": {
+          "$ref": "#/$defs/kind"
+        }
+      }
+    },
+    "content_entity_created": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "structure_entity_aliased": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity_id",
+        "canonical_entity_id"
+      ],
+      "properties": {
+        "entity_id": {
+          "$ref": "#/$defs/entity_id"
+        },
+        "canonical_entity_id": {
+          "$ref": "#/$defs/entity_id"
+        }
+      }
+    },
+    "content_entity_aliased": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "structure_relation_added": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject_id",
+        "predicate",
+        "object_id",
+        "assertion_id",
+        "epistemic_kind",
+        "quality",
+        "valid_from_us",
+        "derivation_inputs"
+      ],
+      "properties": {
+        "subject_id": {
+          "$ref": "#/$defs/entity_id"
+        },
+        "predicate": {
+          "$ref": "#/$defs/predicate"
+        },
+        "object_id": {
+          "$ref": "#/$defs/entity_id"
+        },
+        "assertion_id": {
+          "$ref": "#/$defs/assertion_id"
+        },
+        "epistemic_kind": {
+          "$ref": "#/$defs/epistemic_kind"
+        },
+        "quality": {
+          "enum": [
+            "good",
+            "suspect",
+            "bad",
+            "unrated"
+          ]
+        },
+        "valid_from_us": {
+          "$ref": "#/$defs/timestamp_us"
+        },
+        "valid_to_us": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp_us"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "derivation_inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/assertion_id"
+          },
+          "uniqueItems": true
+        },
+        "derivation_rule": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_time": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text",
+            "precision"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1
+            },
+            "precision": {
+              "enum": [
+                "microsecond",
+                "second",
+                "minute",
+                "hour",
+                "day"
+              ]
+            }
+          }
+        }
+      },
+      "$ref": "#/$defs/derivation_provenance"
+    },
+    "content_relation_added": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "structure_observation_recorded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity_id",
+        "property",
+        "unit",
+        "assertion_id",
+        "epistemic_kind",
+        "quality",
+        "valid_from_us",
+        "derivation_inputs"
+      ],
+      "properties": {
+        "entity_id": {
+          "$ref": "#/$defs/entity_id"
+        },
+        "property": {
+          "$ref": "#/$defs/property"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "assertion_id": {
+          "$ref": "#/$defs/assertion_id"
+        },
+        "epistemic_kind": {
+          "$ref": "#/$defs/epistemic_kind"
+        },
+        "quality": {
+          "enum": [
+            "good",
+            "suspect",
+            "bad",
+            "unrated"
+          ]
+        },
+        "valid_from_us": {
+          "$ref": "#/$defs/timestamp_us"
+        },
+        "valid_to_us": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp_us"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "derivation_inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/assertion_id"
+          },
+          "uniqueItems": true
+        },
+        "derivation_rule": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_time": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text",
+            "precision"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1
+            },
+            "precision": {
+              "enum": [
+                "microsecond",
+                "second",
+                "minute",
+                "hour",
+                "day"
+              ]
+            }
+          }
+        }
+      },
+      "$ref": "#/$defs/derivation_provenance"
+    },
+    "content_observation_recorded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "number",
+            "integer",
+            "boolean",
+            "object",
+            "array",
+            "null"
+          ]
+        }
+      }
+    },
+    "structure_component_set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity_id",
+        "property",
+        "unit",
+        "assertion_id",
+        "epistemic_kind",
+        "quality",
+        "valid_from_us",
+        "derivation_inputs"
+      ],
+      "properties": {
+        "entity_id": {
+          "$ref": "#/$defs/entity_id"
+        },
+        "property": {
+          "$ref": "#/$defs/property"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "assertion_id": {
+          "$ref": "#/$defs/assertion_id"
+        },
+        "epistemic_kind": {
+          "$ref": "#/$defs/epistemic_kind"
+        },
+        "quality": {
+          "enum": [
+            "good",
+            "suspect",
+            "bad",
+            "unrated"
+          ]
+        },
+        "valid_from_us": {
+          "$ref": "#/$defs/timestamp_us"
+        },
+        "valid_to_us": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp_us"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "derivation_inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/assertion_id"
+          },
+          "uniqueItems": true
+        },
+        "derivation_rule": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_time": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text",
+            "precision"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1
+            },
+            "precision": {
+              "enum": [
+                "microsecond",
+                "second",
+                "minute",
+                "hour",
+                "day"
+              ]
+            }
+          }
+        }
+      },
+      "$ref": "#/$defs/derivation_provenance"
+    },
+    "content_component_set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "string",
+            "number",
+            "integer",
+            "boolean",
+            "object",
+            "array",
+            "null"
+          ]
+        }
+      }
+    },
+    "structure_assertion_retracted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_assertion_id"
+      ],
+      "properties": {
+        "target_assertion_id": {
+          "$ref": "#/$defs/assertion_id"
+        }
+      }
+    },
+    "content_assertion_retracted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "structure_conflict_resolved": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity_id",
+        "property",
+        "chosen_assertion_id",
+        "superseded_assertion_ids"
+      ],
+      "properties": {
+        "entity_id": {
+          "$ref": "#/$defs/entity_id"
+        },
+        "property": {
+          "$ref": "#/$defs/property"
+        },
+        "chosen_assertion_id": {
+          "$ref": "#/$defs/assertion_id"
+        },
+        "superseded_assertion_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/assertion_id"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "content_conflict_resolved": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "structure_source_registered": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "registered_source_id",
+        "monitored",
+        "heartbeat_timeout_us"
+      ],
+      "properties": {
+        "registered_source_id": {
+          "$ref": "#/$defs/source_id"
+        },
+        "monitored": {
+          "type": "boolean"
+        },
+        "heartbeat_timeout_us": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/duration_us"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "monitored"
+            ],
+            "properties": {
+              "monitored": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "heartbeat_timeout_us": {
+                "$ref": "#/$defs/duration_us"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "content_source_registered": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label"
+      ],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "structure_policy_activated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policy_id",
+        "policy_version",
+        "clock_skew_us",
+        "freshness_ttl",
+        "expected"
+      ],
+      "properties": {
+        "policy_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "clock_skew_us": {
+          "$ref": "#/$defs/duration_us"
+        },
+        "freshness_ttl": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "property",
+              "ttl_us"
+            ],
+            "properties": {
+              "property": {
+                "$ref": "#/$defs/property"
+              },
+              "ttl_us": {
+                "$ref": "#/$defs/duration_us"
+              }
+            }
+          }
+        },
+        "expected": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "entity_id",
+              "property"
+            ],
+            "properties": {
+              "entity_id": {
+                "$ref": "#/$defs/entity_id"
+              },
+              "property": {
+                "$ref": "#/$defs/property"
+              }
+            }
+          }
+        }
+      }
+    },
+    "content_policy_activated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "structure_payload_redacted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_event_id"
+      ],
+      "properties": {
+        "target_event_id": {
+          "$ref": "#/$defs/event_id"
+        }
+      }
+    },
+    "content_payload_redacted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "derivation_provenance": {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "epistemic_kind"
+            ],
+            "properties": {
+              "epistemic_kind": {
+                "const": "inferred"
+              }
+            }
+          },
+          {
+            "required": [
+              "derivation_inputs"
+            ],
+            "properties": {
+              "derivation_inputs": {
+                "minItems": 1
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "required": [
+          "derivation_rule"
+        ],
+        "properties": {
+          "derivation_rule": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    }
+  }
+}
