@@ -291,17 +291,19 @@ fn claims(links: &[Link]) -> String {
 
 fn claim(link: &Link) -> String {
     let indent = "  ".repeat(link.depth as usize);
-    let value = match &link.value {
-        Some(value) => measured(value, link.unit.as_deref()),
-        None => "redacted".into(),
+    let claimed = match (&link.relation, &link.value) {
+        (Some(r), _) => format!("{} {} {}", r.subject_id, r.predicate, r.object_id),
+        (None, Some(value)) => measured(value, link.unit.as_deref()),
+        (None, None) => String::new(),
     };
+    let redacted = if link.redacted { "redacted" } else { "" };
     let rule = link.derivation_rule.as_deref().map(clean);
     let rule = rule.map(|rule| format!(" by {rule}")).unwrap_or_default();
     let retracted = if link.retracted { ", retracted" } else { "" };
     let kind = link.evidence.epistemic_kind;
     let kind = kind.map_or("", EpistemicKind::as_str);
     format!(
-        "{indent}    {kind} {value}{rule}{retracted}\n{indent}{}",
+        "{indent}    {kind} {claimed}{redacted}{rule}{retracted}\n{indent}{}",
         evidence(std::slice::from_ref(&link.evidence))
     )
 }
@@ -525,6 +527,7 @@ fn time(micros: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ekifo_core::Relation;
 
     #[test]
     fn time_is_rfc_3339() {
@@ -539,5 +542,41 @@ mod tests {
     #[test]
     fn control_characters_never_reach_the_terminal() {
         assert_eq!(clean("a\u{1b}[31mb\n"), "a\u{fffd}[31mb\u{fffd}");
+    }
+
+    #[test]
+    fn a_relation_is_shown_and_not_taken_for_redacted_content() {
+        let evidence = Evidence {
+            seq: 1,
+            event_id: "event".into(),
+            event_type: "relation.added".into(),
+            source_id: "src:registry".into(),
+            content_hash: ekifo_core::canonical::sha256(b""),
+            assertion_id: Some("as:relation".into()),
+            epistemic_kind: Some(EpistemicKind::Reported),
+            valid_from_us: Some(0),
+        };
+        let mut link = Link {
+            depth: 1,
+            evidence,
+            record_key: "relation".into(),
+            record_rev: 1,
+            relation: Some(Relation {
+                subject_id: "room".into(),
+                predicate: "contains".into(),
+                object_id: "probe".into(),
+            }),
+            value: None,
+            unit: None,
+            redacted: false,
+            retracted: false,
+            derivation_rule: None,
+            derivation_inputs: Vec::new(),
+            source: None,
+        };
+        assert!(claim(&link).contains("reported room contains probe\n"));
+        link.relation = None;
+        link.redacted = true;
+        assert!(claim(&link).contains("reported redacted\n"));
     }
 }

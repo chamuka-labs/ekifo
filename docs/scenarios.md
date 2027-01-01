@@ -50,6 +50,9 @@ has gained since.
 - **Round.** Energy is integer milliwatts times integer seconds, in millijoules. A result that a JSON reader
   could not hold exactly is refused.
 
+A power reading that is stale, or whose source has gone silent, is still used. The result does not say so. Check
+the reading with `ekifo evidence` or `ekifo radar` when that matters.
+
 ## What is recorded
 
 One `scenario.created` row: the file's content, the anchors of ADR-006 and a digest of the results. The
