@@ -29,7 +29,7 @@ pub use scenario::{
     Anchors, Assumption, Cause, Energy, EnergyGap, EnergyLoad, JournalPosition, Outcome,
     SCENARIO_MODEL, Scenario, ScenarioSpec,
 };
-pub use spine::{Comparison, ComparisonRow, Finding, Link, Spine, compare, spine};
+pub use spine::{Comparison, ComparisonRow, Finding, Link, Relation, Spine, compare, spine};
 pub use view::{
     Answer, At, Candidate, Edge, EdgeKey, Freshness, Limits, Neighborhood, Node, Resolution,
     SourceHealth, ValueAxis, View,
