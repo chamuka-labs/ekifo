@@ -342,7 +342,12 @@ impl World {
     }
 
     fn assertion(&self, id: &str) -> Option<&Assertion> {
-        self.events[*self.assertions.get(id)?].assertion()
+        self.events[self.assertion_index(id)?].assertion()
+    }
+
+    /// Index of the event that made this assertion.
+    pub(crate) fn assertion_index(&self, id: &str) -> Option<usize> {
+        self.assertions.get(id).copied()
     }
 
     fn assertion_problems(&self, assertion: &Assertion) -> Vec<Problem> {

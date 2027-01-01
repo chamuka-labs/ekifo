@@ -12,6 +12,8 @@ mod inspect;
 mod model;
 mod problem;
 mod report;
+mod scenario;
+mod spine;
 mod view;
 mod world;
 
@@ -28,6 +30,11 @@ pub use report::{
     Diff, EntityChange, Evidence, RadarItem, RelationChange, Side, Signal, ValueChange,
     current_properties, diff, radar,
 };
+pub use scenario::{
+    Anchors, Assumption, Cause, Energy, EnergyGap, EnergyLoad, JournalPosition, Outcome,
+    SCENARIO_MODEL, Scenario, ScenarioSpec,
+};
+pub use spine::{Comparison, ComparisonRow, Finding, Link, Spine, compare, spine};
 pub use view::{
     Answer, At, Candidate, Edge, EdgeKey, Freshness, Limits, Neighborhood, Node, Resolution,
     SourceHealth, ValueAxis, View,

@@ -19,6 +19,9 @@ cargo run -p ekifo-cli -- serve         # the same in a browser, read only
 | `radar` | Lists what needs attention |
 | `serve` | Opens the world in a browser on this machine |
 | `diff` | Compares two journal positions |
+| `evidence <id> <property>` | Shows what one answer rests on, back to the claims that were not derived |
+| `compare` | Sets plans, forecasts or simulations next to the present and lists the gaps |
+| `scenario create`, `list`, `show` | Asks "what if" without touching the journal ([guide](docs/scenarios.md)) |
 | `replay` | Replays the journal, checks every digest and repairs projections that differ |
 | `export`, `import` | Moves a journal in a bundle that is byte-for-byte repeatable. `import` is also called `restore` |
 | `ingest` | Appends a batch of NDJSON candidates from one source |
@@ -83,8 +86,8 @@ the mappers for task snapshots and run manifests.
 
 | Crate | Role |
 | --- | --- |
-| `ekifo-core` | Vocabulary, events, reducer, resolver and traversal. No database, clock or I/O |
-| `ekifo-store` | The append-only SQLite journal, projections, graph rules, redaction and bundles |
+| `ekifo-core` | Vocabulary, events, reducer, resolver, traversal and scenarios. No database, clock or I/O |
+| `ekifo-store` | The append-only SQLite journal, the scenario stream, projections, graph rules, redaction and bundles |
 | `ekifo-server` | The read-only localhost server, with the web UI from `web/` compiled in |
 | `ekifo-cli` | The `ekifo` command, including the drop folder harvester |
 | `ekifo-adapters` | `ekifo-map`, which maps snapshots of other tools to ingest batches. The engine does not depend on it |
