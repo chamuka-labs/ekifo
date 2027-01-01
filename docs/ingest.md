@@ -31,10 +31,12 @@ Complete means complete for the whole source. A tool that exports several kinds
 of record separately needs one source for each. Entities are never removed, only
 the assertions about them.
 
-Every snapshot needs its own `batch_id`. A complete batch that was applied
-before, or that lists an older revision than the world holds, adds records but
-retracts nothing. Send complete batches in order all the same: an old one that
-arrives late for the first time and lists no outdated revision looks current. Reusing the ID of a complete batch for other content is a
+Every snapshot needs its own `batch_id`. A complete batch adds records but
+retracts nothing when it was applied before, or when its newest revision of some
+record is older than the one the world holds. Listing earlier revisions next to
+the newest one is fine. Send complete batches in order all the same: an old one
+that arrives late for the first time and has no such outdated record looks
+current. Reusing the ID of a complete batch for other content is a
 `batch_conflict`.
 
 A retracted record stays retracted when the same revision is listed again. The

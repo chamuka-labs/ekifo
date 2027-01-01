@@ -1,6 +1,6 @@
 //! Appends a whole batch and, when it is complete, retracts what it no longer lists (ADR-007).
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use ekifo_core::{Batch, Draft, RESERVED_KEY_PREFIX, RecordId, Refusal, World, canonical::sha256};
 use rusqlite::{OptionalExtension, Transaction};
@@ -156,22 +156,18 @@ fn digest(batch: &Batch) -> String {
 
 /// Whether the newest revision the batch lists of some record is older than the recorded one.
 fn is_outdated(world: &World, batch: &Batch) -> bool {
-    let is_superseded = |record: &RecordId| {
+    let mut newest: HashMap<(&str, i64), &RecordId> = HashMap::new();
+    for record in batch.drafts.iter().map(|draft| &draft.record) {
+        let key = (record.record_key.as_str(), record.record_part);
+        let held = newest.entry(key).or_insert(record);
+        if record.record_rev > held.record_rev {
+            *held = record;
+        }
+    }
+    newest.values().any(|record| {
         let recorded = world.latest_revision(record);
         recorded.is_some_and(|latest| latest > record.record_rev)
-    };
-    let listed: HashSet<&RecordId> = batch.drafts.iter().map(|draft| &draft.record).collect();
-    let lists_latest = |record: &RecordId| {
-        let latest = world.latest_revision(record);
-        latest.is_some_and(|record_rev| {
-            listed.contains(&RecordId {
-                record_rev,
-                ..record.clone()
-            })
-        })
-    };
-    let mut records = listed.iter();
-    records.any(|record| is_superseded(record) && !lists_latest(record))
+    })
 }
 
 /// Every standing revision of the records that `batch` lacks, oldest first.

@@ -156,6 +156,29 @@ fn gen_07_an_old_complete_batch_retracts_nothing_new() {
 }
 
 #[test]
+fn gen_07_a_batch_with_several_revisions_is_judged_by_its_newest() {
+    // The world holds revision 3 of task 1, and task 2 is gone from every later batch.
+    for (revisions, absence, retracted) in [
+        (vec![1, 3], "applied", 1),
+        (vec![3, 1], "applied", 1),
+        (vec![1, 3, 4], "applied", 1),
+        (vec![1, 4], "applied", 1),
+        (vec![4, 1], "applied", 1),
+        (vec![1, 2], "outdated", 0),
+    ] {
+        let world = empty_world();
+        let dir = world.path();
+        let first = [setup(2), vec![status(1, 3, "doing"), status(2, 1, "todo")]].concat();
+        ingest(dir, "a.ndjson", &batch("one", "complete", &first));
+        let listed = revisions.iter().map(|rev| status(1, *rev, "doing"));
+        let next = [setup(2), listed.collect()].concat();
+        let result = ingest(dir, "b.ndjson", &batch("two", "complete", &next));
+        assert_eq!(result["absence"], absence, "{revisions:?}");
+        assert_eq!(result["retracted"], retracted, "{revisions:?}");
+    }
+}
+
+#[test]
 fn gen_07_a_refused_complete_batch_retracts_nothing() {
     let world = empty_world();
     let dir = world.path();
