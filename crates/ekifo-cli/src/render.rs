@@ -302,8 +302,11 @@ fn claim(link: &Link) -> String {
     let retracted = if link.retracted { ", retracted" } else { "" };
     let kind = link.evidence.epistemic_kind;
     let kind = kind.map_or("", EpistemicKind::as_str);
+    let parts = [kind, &claimed, redacted].into_iter();
+    let parts: Vec<&str> = parts.filter(|part| !part.is_empty()).collect();
     format!(
-        "{indent}    {kind} {claimed}{redacted}{rule}{retracted}\n{indent}{}",
+        "{indent}    {}{rule}{retracted}\n{indent}{}",
+        parts.join(" "),
         evidence(std::slice::from_ref(&link.evidence))
     )
 }
@@ -392,9 +395,9 @@ pub fn scenario(saved: &SavedScenario, outcome: &Outcome) -> String {
     for gap in &energy.gaps {
         out += &format!(
             "\nGAP  {} of {}: {} {}\n{}",
-            gap.energy_property,
-            gap.entity_id,
-            gap.power_property,
+            clean(&gap.energy_property),
+            clean(&gap.entity_id),
+            clean(&gap.power_property),
             cause(gap.cause),
             evidence(&gap.evidence)
         );
@@ -575,8 +578,9 @@ mod tests {
             source: None,
         };
         assert!(claim(&link).contains("reported room contains probe\n"));
-        link.relation = None;
         link.redacted = true;
+        assert!(claim(&link).contains("reported room contains probe redacted\n"));
+        link.relation = None;
         assert!(claim(&link).contains("reported redacted\n"));
     }
 }
