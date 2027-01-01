@@ -165,6 +165,13 @@ impl Store {
         })
     }
 
+    /// Opens a world on a connection that SQLite itself keeps from writing.
+    pub fn open_read_only(path: &Path) -> Result<Self> {
+        let store = Self::open(path)?;
+        store.conn.pragma_update(None, "query_only", true)?;
+        Ok(store)
+    }
+
     /// The state as of the last write or [`Store::refresh`].
     pub fn world(&self) -> &World {
         &self.world

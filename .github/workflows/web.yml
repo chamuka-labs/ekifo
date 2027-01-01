@@ -1,0 +1,36 @@
+name: web
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      # The Rust build embeds these files, so they have to match their source.
+      - name: Committed scripts are up to date
+        run: |
+          git add --intent-to-add crates/ekifo-server/assets/js
+          git diff --exit-code -- crates/ekifo-server/assets/js
+      - run: rustup toolchain install stable --profile minimal
+      - run: rustup default stable
+      - run: cargo build -p ekifo-cli
+      # Uses the Google Chrome that the runner image includes.
+      - run: npm test
+        working-directory: web

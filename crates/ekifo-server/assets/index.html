@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ekifo</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/style.css">
+    <script type="module" src="/js/main.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <h1>Ekifo <bdi id="world-name"></bdi></h1>
+      <nav aria-label="Workspaces">
+        <button type="button" data-workspace="radar" aria-current="page">Bridge Radar</button>
+        <button type="button" data-workspace="world">World</button>
+        <button type="button" data-workspace="chronicle">Chronicle</button>
+      </nav>
+      <span class="tag">Read only</span>
+    </header>
+    <div id="connection" role="alert" hidden></div>
+    <noscript>This page needs JavaScript.</noscript>
+    <div class="columns">
+      <main tabindex="-1">
+        <div id="radar"></div>
+        <div id="world" hidden></div>
+        <div id="chronicle" hidden></div>
+        <div id="legend"></div>
+      </main>
+      <aside id="inspector" aria-label="Inspector" tabindex="-1" hidden>
+        <button type="button" id="inspector-close">Close</button>
+        <div id="inspector-content"></div>
+      </aside>
+    </div>
+  </body>
+</html>

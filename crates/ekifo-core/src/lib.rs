@@ -6,7 +6,9 @@
 mod batch;
 pub mod canonical;
 mod contract;
+mod coordinates;
 pub mod guard;
+mod inspect;
 mod model;
 mod problem;
 mod report;
@@ -15,13 +17,16 @@ mod world;
 
 pub use batch::{Batch, MAX_BATCH_BYTES, RESERVED_KEY_PREFIX, Refusal};
 pub use contract::{Contract, Predicate, VOCABULARY_VERSION, Vocabulary};
+pub use coordinates::{Asked, AskedRange};
+pub use inspect::{InspectedAssertion, InspectedProperty, Inspection, inspect};
 pub use model::{
     Assertion, Body, Claim, ConflictResolution, Draft, EpistemicKind, Event, Lens, Placement,
     Policy, RecordId, SourceRegistration, content_text,
 };
 pub use problem::{Problem, Rejection};
 pub use report::{
-    Diff, EntityChange, Evidence, RadarItem, RelationChange, Side, Signal, ValueChange, diff, radar,
+    Diff, EntityChange, Evidence, RadarItem, RelationChange, Side, Signal, ValueChange,
+    current_properties, diff, radar,
 };
 pub use view::{
     Answer, At, Candidate, Edge, EdgeKey, Freshness, Limits, Neighborhood, Node, Resolution,

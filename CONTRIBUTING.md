@@ -22,7 +22,13 @@ it, in the same pull request or before it.
      [.github/workflows/hygiene.yml](.github/workflows/hygiene.yml): copy the
      body of its `run` block into a shell at the repository root.
 
-   As TypeScript code lands, also run the web UI's type check and tests.
+   If you change `web/`, also run these there, with Node 22 or newer:
+   - `npm ci`
+   - `npm run build`, which checks the types and writes
+     `crates/ekifo-server/assets/js`. Commit the result, because the Rust build
+     does not run Node.
+   - `npm test`, after `cargo build -p ekifo-cli`. It drives Google Chrome, or the
+     Chromium build that `EKIFO_BROWSER` names.
 4. Open a pull request that says what changed, why, and how you verified it.
 
 Everything must build and test on your own machine. Tests must not need network
