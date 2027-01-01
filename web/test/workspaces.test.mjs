@@ -152,6 +152,34 @@ test('scrubbing compares positions at fixed instants', () =>
     await page.locator('#chronicle .range', { hasText: /After seq 10 .*up to seq 10 / }).waitFor();
   }));
 
+test('a scoped copy calls only position 0 the start', () =>
+  withPage(
+    browser,
+    async (page, { url }) => {
+      const [origin, token] = url.split('/#token=');
+      const ask = async (path) => {
+        const response = await fetch(`${origin}/api/${path}`, { headers: { Authorization: `Bearer ${token}` } });
+        return response.json();
+      };
+      const { head, at } = await ask('diff');
+      const instants = `valid_at=${at.valid_at_us}&evaluated_at=${at.evaluated_at_us}`;
+      const isMissing = async (seq) => (await ask(`diff?from=${seq}&to=${seq}&${instants}`)).from.event === null;
+      let missing = 1;
+      while (missing < head && !(await isMissing(missing))) missing += 1;
+      assert.ok(missing < head, 'the scope left nothing out');
+
+      await tab(page, 'Chronicle').tap();
+      const range = page.locator('#chronicle .range');
+      await range.getByText(/^After seq 0 \(the start\), up to seq \d+ \(recorded /).waitFor();
+      await scrub(page, 'After', missing);
+      await range.getByText(`After seq ${missing} (its event is not in this copy), up to seq`).waitFor();
+      await scrub(page, 'Up to', missing);
+      await range.getByText(`up to seq ${missing} (its event is not in this copy).`).waitFor();
+      assert.ok(!(await range.textContent()).includes('the start'));
+    },
+    { scope: ['--kind', 'physical.space'] },
+  ));
+
 test('the Inspector opened from a past position shows that position', () =>
   withPage(browser, async (page) => {
     await tab(page, 'Chronicle').tap();

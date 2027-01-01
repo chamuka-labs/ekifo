@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use ekifo_core::{Draft, RecordId};
 use ekifo_server::Server;
-use ekifo_store::{Store, parse_events};
+use ekifo_store::{Scope, Store, parse_events};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -42,6 +42,22 @@ impl Served {
         let path = dir.path().join("world.db");
         let events = parse_events(MINI_LAB).unwrap();
         change(&mut Store::create_with(&path, "mini-lab", events).unwrap());
+        Self::open(dir)
+    }
+
+    /// Serves a world restored from an export of the mini lab that holds only `scope`.
+    pub fn scoped(scope: &Scope) -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let events = parse_events(MINI_LAB).unwrap();
+        let origin = dir.path().join("origin.db");
+        let mut origin = Store::create_with(&origin, "mini-lab", events).unwrap();
+        let bundle = origin.export_scoped(scope).unwrap();
+        Store::import(&dir.path().join("world.db"), &bundle).unwrap();
+        Self::open(dir)
+    }
+
+    fn open(dir: TempDir) -> Self {
+        let path = dir.path().join("world.db");
         let server = Server::bind(Store::open_read_only(&path).unwrap()).unwrap();
         let address = server.address().unwrap();
         let token = server.url().split_once("#token=").unwrap().1.to_owned();

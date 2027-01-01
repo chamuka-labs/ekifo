@@ -160,6 +160,7 @@ export interface EntityAnswer extends Answer {
 
 export interface Position {
   seq: number;
+  /** `null` at position 0, and where a scoped copy lacks the event. */
   recorded_us: number | null;
   event: Evidence | null;
 }

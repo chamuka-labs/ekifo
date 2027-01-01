@@ -97,5 +97,7 @@ function query(from, to, at) {
 }
 function positionText(position) {
     const { seq, recorded_us: recorded } = position;
-    return recorded === null ? `seq ${seq} (the start)` : `seq ${seq} (recorded ${instant(recorded)})`;
+    if (recorded !== null)
+        return `seq ${seq} (recorded ${instant(recorded)})`;
+    return seq === 0 ? `seq ${seq} (the start)` : `seq ${seq} (its event is not in this copy)`;
 }

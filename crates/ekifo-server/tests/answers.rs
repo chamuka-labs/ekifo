@@ -3,7 +3,7 @@
 mod common;
 
 use common::{NODE, ROOM, Served, TASK, draft};
-use ekifo_store::Store;
+use ekifo_store::{Scope, Store};
 use serde_json::{Value, json};
 
 const AT: &str = "valid_at=1900000500000000&evaluated_at=1900000500000000";
@@ -125,6 +125,25 @@ fn the_chronicle_compares_two_positions_at_fixed_instants() {
         (&all["from"]["seq"], &all["to"]["seq"]),
         (&0.into(), &45.into())
     );
+}
+
+#[test]
+fn a_scoped_copy_keeps_position_zero_apart_from_the_events_it_lacks() {
+    let served = Served::scoped(&Scope {
+        entities: [ROOM.to_owned()].into(),
+        ..Scope::default()
+    });
+    let store = Store::open(&served.db()).unwrap();
+    let held: Vec<i64> = store.world().events().iter().map(|e| e.seq).collect();
+    let head = store.world().head();
+    assert!((held.len() as i64) < head, "the scope left nothing out");
+    for seq in 0..=head {
+        let diff = served.json(&format!("/api/diff?from={seq}&to={seq}&{AT}"));
+        let is_held = held.contains(&seq);
+        assert_eq!(diff["from"]["seq"], seq);
+        assert_eq!(diff["from"]["recorded_us"].is_i64(), is_held, "seq {seq}");
+        assert_eq!(diff["from"]["event"].is_object(), is_held, "seq {seq}");
+    }
 }
 
 #[test]

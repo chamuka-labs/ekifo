@@ -16,10 +16,17 @@ const ACTION_TIMEOUT_MS = 10_000;
 export const TABLET = { width: 1280, height: 800 };
 export const PORTRAIT = { width: 800, height: 1280 };
 
-export async function serve(name = 'mini-lab') {
+/** Serves the demo, or a copy restored from an export of it that holds only `scope`. */
+export async function serve(name = 'mini-lab', scope = null) {
   const dir = mkdtempSync(join(tmpdir(), 'ekifo-web-'));
-  const db = join(dir, 'world.db');
-  execFileSync(BIN, ['--db', db, 'init', '--demo', '--name', name]);
+  const origin = join(dir, 'origin.db');
+  execFileSync(BIN, ['--db', origin, 'init', '--demo', '--name', name]);
+  const db = scope === null ? origin : join(dir, 'copy.db');
+  if (scope !== null) {
+    const bundle = join(dir, 'bundle.ndjson');
+    execFileSync(BIN, ['--db', origin, 'export', bundle, ...scope]);
+    execFileSync(BIN, ['--db', db, 'import', bundle]);
+  }
   const child = spawn(BIN, ['--db', db, '--json', 'serve'], { stdio: ['ignore', 'pipe', 'inherit'] });
   const url = await new Promise((resolve, reject) => {
     let text = '';
@@ -72,8 +79,8 @@ export async function openPage(browser, url, viewport = TABLET) {
 }
 
 /** Starts a server and a page, runs `body`, and checks that the page had no problems. */
-export async function withPage(browser, body, { name, viewport } = {}) {
-  const server = await serve(name);
+export async function withPage(browser, body, { name, scope, viewport } = {}) {
+  const server = await serve(name, scope);
   const opened = await openPage(browser, server.url, viewport);
   try {
     await body(opened.page, server);

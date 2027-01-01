@@ -201,7 +201,7 @@ fn comparison(store: &Store, mut params: Params) -> Result<Value, Refusal> {
     ))
 }
 
-/// A journal position, with when its event was recorded. Position 0 is before the first event.
+/// A journal position, with when its event was recorded. Position 0 has none, nor does one a scoped copy lacks.
 fn position(view: &View) -> Value {
     let seq = view.at().known_at_seq;
     let events = view.world().events();
