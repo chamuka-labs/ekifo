@@ -17,6 +17,9 @@ cargo run -p ekifo-cli -- diff          # what the journal changed, with its evi
 | `world` | Lists entities. `--entity <id> --depth <n>` explores around one |
 | `radar` | Lists what needs attention |
 | `diff` | Compares two journal positions |
+| `evidence <id> <property>` | Shows what one answer rests on, back to the claims that were not derived |
+| `compare` | Sets plans, forecasts or simulations next to the present and lists the gaps |
+| `scenario create`, `list`, `show` | Asks "what if" without touching the journal ([guide](docs/scenarios.md)) |
 | `replay` | Replays the journal, checks every digest and repairs projections that differ |
 | `export`, `import` | Moves a journal in a bundle that is byte-for-byte repeatable. `import` is also called `restore` |
 
@@ -57,8 +60,8 @@ repeats it when you export it again.
 
 | Crate | Role |
 | --- | --- |
-| `ekifo-core` | Vocabulary, events, reducer, resolver and traversal. No database, clock or I/O |
-| `ekifo-store` | The append-only SQLite journal, projections, graph rules, redaction and bundles |
+| `ekifo-core` | Vocabulary, events, reducer, resolver, traversal and scenarios. No database, clock or I/O |
+| `ekifo-store` | The append-only SQLite journal, the scenario stream, projections, graph rules, redaction and bundles |
 | `ekifo-cli` | The `ekifo` command |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks to run.

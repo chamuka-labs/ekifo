@@ -6,3 +6,7 @@
 | A scoped copy judges source health, and the expected properties of entities that are only referred to, by its own events. Radar can report silent sources and gaps that the original does not have | Radar would have to know the scope | 2026-12-31 | crates/ekifo-core/src/report.rs (`radar`) |
 | A scoped copy cannot be scoped again | Its manifest would have to combine two scopes and their counts | 2026-12-31 | crates/ekifo-store/src/lib.rs (`export_scoped`) |
 | macOS `fsync` does not flush the drive cache, `PRAGMA fullfsync` would | ADR-004 fixes the settings. Needs a new record | 2026-12-31 | crates/ekifo-store/src/lib.rs (`configure`) |
+| A scenario can assume property values, not relations | The graph rules are checked in SQL against the live projections, which a scenario must not touch | 2027-01-01 | crates/ekifo-core/src/scenario.rs (`ScenarioSpec`) |
+| A bundle does not carry scenarios | The bundle format is frozen at v0 and covers the journal only | 2027-01-01 | crates/ekifo-store/src/scenario.rs |
+| A scenario replays its baseline on every run | Same cost as opening a world. Share the snapshot once opening has one | 2027-01-01 | crates/ekifo-core/src/scenario.rs (`Scratch::new`) |
+| Peers that hold the same events can answer differently after concurrent decisions or policies, and when acceptance times differ | Needs a new decision record before any sync feature | 2027-01-01 | docs/sync-spike.md |

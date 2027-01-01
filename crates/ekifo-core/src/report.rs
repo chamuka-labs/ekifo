@@ -1,11 +1,11 @@
 //! Radar (what needs attention) and diff (what changed between two knowledge positions).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
 use crate::model::{Body, Claim, EpistemicKind, Event, Lens};
-use crate::view::{Answer, Freshness, Resolution, SourceHealth, ValueAxis, View};
+use crate::view::{Answer, EdgeKey, Freshness, Resolution, SourceHealth, ValueAxis, View};
 
 const LENSES: [Lens; 4] = [
     Lens::Current,
@@ -168,8 +168,8 @@ fn signals(resolution: &Resolution, is_expected: bool) -> Vec<Signal> {
     .collect()
 }
 
-fn expected_properties(view: &View) -> BTreeSet<(String, String)> {
-    let Some(Body::PolicyActivated(policy)) = view.policy_event().map(|event| &event.body) else {
+pub(crate) fn expected_properties(view: &View) -> BTreeSet<(String, String)> {
+    let Some(policy) = view.policy() else {
         return BTreeSet::new();
     };
     let world = view.world();
@@ -182,7 +182,7 @@ fn expected_properties(view: &View) -> BTreeSet<(String, String)> {
 }
 
 /// Every canonical entity and property that has been asserted in this lens so far.
-fn properties(view: &View, lens: Lens) -> BTreeSet<(String, String)> {
+pub(crate) fn properties(view: &View, lens: Lens) -> BTreeSet<(String, String)> {
     let events = view.world().events().iter();
     events
         .take_while(|event| event.seq <= view.at().known_at_seq)
@@ -298,7 +298,15 @@ fn side(answer: Answer) -> Side {
 }
 
 fn relations_missing_from(base: &View, other: &View, lens: Lens) -> Vec<RelationChange> {
-    let known = base.edges(lens);
+    relations_not_in(&base.edges(lens), other, lens)
+}
+
+/// The relations `other` holds in `lens` that are not among `known`.
+pub(crate) fn relations_not_in(
+    known: &BTreeMap<EdgeKey, Vec<&Event>>,
+    other: &View,
+    lens: Lens,
+) -> Vec<RelationChange> {
     let edges = other.edges(lens).into_iter();
     edges
         .filter(|(key, _)| !known.contains_key(key))
