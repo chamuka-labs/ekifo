@@ -1,0 +1,30 @@
+{
+  "tasks": [
+    {
+      "id": "tk-synthetic-1",
+      "display_id": "LAB-001",
+      "title": "Calibrate the synthetic probe",
+      "status": "doing",
+      "version": 3,
+      "created_at": "2026-01-01T08:00:00Z",
+      "updated_at": "2026-01-02T09:30:00Z",
+      "initiative_id": "in-synthetic-1",
+      "depends_on": ["tk-synthetic-0"],
+      "description": "Free text that the mapper does not read",
+      "held_by": { "host": "host.example", "cwd": "unread" }
+    },
+    {
+      "id": "tk-synthetic-2",
+      "display_id": "LAB-002",
+      "title": "Publish the synthetic report",
+      "status": "todo",
+      "version": 1,
+      "created_at": "2026-01-01T08:00:00Z",
+      "updated_at": "2026-01-01T08:00:00.250Z",
+      "initiative_id": "in-synthetic-1",
+      "depends_on": ["tk-synthetic-1"],
+      "description": "",
+      "held_by": null
+    }
+  ]
+}

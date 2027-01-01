@@ -2,10 +2,11 @@
 //! The `ekifo` command.
 
 mod args;
+mod harvest;
 mod render;
 
 use std::error::Error;
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -13,7 +14,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use args::{Args, Command, Coordinates, DiffRange};
 use clap::Parser;
-use ekifo_core::{At, Lens, Limits, World, diff, radar};
+use ekifo_core::{At, Batch, Lens, Limits, MAX_BATCH_BYTES, Refusal, World, diff, radar};
 use ekifo_store::{Manifest, Scope, Store, parse_events};
 use serde::Serialize;
 use serde_json::json;
@@ -90,6 +91,12 @@ fn run(args: &Args) -> Outcome {
             export(args, file, &scope)
         }
         Command::Import { file } => import(args, file),
+        Command::Ingest { source, file } => ingest(args, source, file),
+        Command::Harvest { dir } => {
+            let mut store = Store::open(db)?;
+            let report = harvest::run(&mut store, dir, clock_us()?)?;
+            show(args, &report, || render::harvested(&report))
+        }
     }
 }
 
@@ -124,6 +131,31 @@ fn import(args: &Args, file: &Path) -> Outcome {
         &store.map_err(|error| describe_taken(error, &args.db))?,
         Some(&Manifest::of(&bundle)?),
     )
+}
+
+fn ingest(args: &Args, source: &str, file: &Path) -> Outcome {
+    let mut store = Store::open(&args.db)?;
+    let read = if file == Path::new(STANDARD_STREAM) {
+        read_batch(io::stdin().lock())
+    } else {
+        File::open(file).and_then(read_batch)
+    };
+    let batch = Batch::read(&read.map_err(|error| describe(&error, file))?)
+        .map_err(ekifo_store::Error::from)?;
+    if batch.source_id != source {
+        return Err(ekifo_store::Error::from(Refusal::whole("source_mismatch")).into());
+    }
+    let ingested = store.ingest(&batch, clock_us()?)?;
+    show(args, &ingested, || render::ingested(&ingested))
+}
+
+/// Stops one byte past the limit, which is enough for [`Batch::read`] to refuse the input.
+fn read_batch(input: impl Read) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    input
+        .take(MAX_BATCH_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
 fn created(args: &Args, store: &Store, manifest: Option<&Manifest>) -> Outcome {
@@ -224,9 +256,12 @@ fn check_position(world: &World, seq: i64) -> Result<(), String> {
 
 // The demo journal is dated ahead of real clocks, so the present is never before the last event.
 fn present(world: &World) -> Result<i64, Box<dyn Error>> {
+    Ok(clock_us()?.max(world.last_ingested_us()))
+}
+
+fn clock_us() -> Result<i64, Box<dyn Error>> {
     let since_epoch = SystemTime::now().duration_since(UNIX_EPOCH)?;
-    let now_us = i64::try_from(since_epoch.as_micros())?;
-    Ok(now_us.max(world.last_ingested_us()))
+    Ok(i64::try_from(since_epoch.as_micros())?)
 }
 
 fn read_input(file: &Path) -> Result<String, String> {

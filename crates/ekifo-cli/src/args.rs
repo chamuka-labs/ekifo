@@ -70,6 +70,18 @@ pub enum Command {
         /// A bundle file, or - for standard input.
         file: PathBuf,
     },
+    /// Append a batch of NDJSON candidates. The whole batch is accepted or refused.
+    Ingest {
+        /// The source the batch must come from, such as src:probe.
+        #[arg(long, value_name = "ID")]
+        source: String,
+        /// A batch file, or - for standard input.
+        file: PathBuf,
+    },
+    /// Ingest every *.ndjson file in a drop folder, in name order.
+    ///
+    /// Accepted files are removed once their records are in the journal. Refused files move to _quarantine.
+    Harvest { dir: PathBuf },
 }
 
 /// Coordinates of a historical query. Give all three or none.

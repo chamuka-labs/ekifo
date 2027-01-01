@@ -6,8 +6,10 @@ use ekifo_core::{
     At, Diff, EpistemicKind, Evidence, Freshness, Lens, Neighborhood, RadarItem, RelationChange,
     Resolution, Signal, SourceHealth, ValueAxis, View, canonical::to_canonical,
 };
-use ekifo_store::{Manifest, Replayed, Store};
+use ekifo_store::{Absence, Ingested, Manifest, Replayed, Store};
 use serde_json::{Value, json};
+
+use crate::harvest::{Harvested, UNSAFE_NAME};
 
 const MICROS_PER_SECOND: i64 = 1_000_000;
 const SECONDS_PER_DAY: i64 = 86_400;
@@ -41,6 +43,51 @@ pub fn exported(file: &Path, manifest: &Manifest) -> String {
 }
 
 /// What a bundle does not carry. Empty when nothing is missing.
+pub fn ingested(ingested: &Ingested) -> String {
+    let mut out = format!(
+        "Appended {} records, {} were already recorded\n",
+        ingested.appended, ingested.already_recorded
+    );
+    out += match ingested.absence {
+        Absence::Ignored | Absence::Applied => "",
+        Absence::AlreadyApplied => {
+            "This complete batch was applied before, so missing records were kept\n"
+        }
+        Absence::Outdated => "The batch is older than the world, so missing records were kept\n",
+    };
+    if ingested.retracted > 0 {
+        out += &format!(
+            "Retracted {} assertions that the complete batch no longer lists\n",
+            ingested.retracted
+        );
+    }
+    if ingested.still_retracted > 0 {
+        out += &format!(
+            "{} listed assertions stay retracted. Send a new revision to bring them back\n",
+            ingested.still_retracted
+        );
+    }
+    out
+}
+
+pub fn harvested(report: &Harvested) -> String {
+    let mut out = String::new();
+    for file in &report.ingested {
+        let name = file.file.as_deref().unwrap_or(UNSAFE_NAME);
+        out += &format!("{name}: {}", ingested(&file.outcome));
+    }
+    for file in &report.quarantined {
+        let name = file.file.as_deref().unwrap_or(UNSAFE_NAME);
+        out += &format!("{name}: quarantined as {} ({})\n", file.id, file.refusal());
+    }
+    out + &format!(
+        "{} files ingested, {} quarantined, {} ignored\n",
+        report.ingested.len(),
+        report.quarantined.len(),
+        report.ignored
+    )
+}
+
 fn left_out(manifest: &Manifest) -> String {
     let omitted = &manifest.omitted;
     let mut text = String::new();

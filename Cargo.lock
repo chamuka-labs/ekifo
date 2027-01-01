@@ -174,15 +174,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "ekifo-adapters"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "ekifo-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "ekifo-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "ekifo-adapters",
  "ekifo-core",
  "ekifo-store",
  "serde",
  "serde_json",
  "tempfile",
+ "uuid",
 ]
 
 [[package]]
