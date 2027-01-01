@@ -93,10 +93,12 @@ export function pager(page: Page<unknown>, trail: Trail, reload: () => void): HT
   );
 }
 
+export const COORDINATES = "[data-coordinates]";
+
 export function coordinatesLine(at: At): HTMLElement {
   return h(
     "p",
-    { class: "quiet" },
+    { class: "quiet", "data-coordinates": true },
     `True at ${instant(at.valid_at_us)}, as known at seq ${at.known_at_seq}. Age judged at ${instant(at.evaluated_at_us)}.`,
   );
 }

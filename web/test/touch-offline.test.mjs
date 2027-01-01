@@ -108,6 +108,59 @@ test('a stopped server is announced and old answers are marked', () =>
     assert.ok(await page.getByRole('alert').getByText(LOST).isVisible());
   }));
 
+/** Answers questions to one endpoint with `change` applied to the real answer. */
+const rewrite = (page, endpoint, change) =>
+  page.route(`**/api/${endpoint}?*`, async (route) => {
+    const response = await route.fetch();
+    const answer = await response.json();
+    change(answer);
+    await route.fulfill({ response, json: answer });
+  });
+
+test('a value that ages without any event changes on screen by itself', () =>
+  withPage(browser, async (page) => {
+    let freshness = { status: 'Fresh' };
+    let evaluatedAt = 1_900_002_000_000_000;
+    await rewrite(page, 'radar', (answer) => {
+      answer.at.evaluated_at_us = evaluatedAt;
+      for (const item of answer.page.items) item.resolution.freshness = freshness;
+    });
+    await page.clock.install();
+    await page.reload();
+    const mark = page.locator('#radar [data-axis="freshness"]').first();
+    await page.locator('#radar [data-status="Fresh"]').first().waitFor();
+    const evidence = page.locator('#radar details').first();
+    await evidence.locator('summary').tap();
+
+    // Time alone moves the coordinates and leaves what is open alone.
+    evaluatedAt += 60_000_000;
+    await page.clock.runFor(20_000);
+    await page.locator('#radar [data-coordinates]', { hasText: 'judged at 2030-03-17 18:21:00' }).waitFor();
+    assert.equal(await evidence.getAttribute('open'), '');
+
+    freshness = { status: 'Stale', since_us: 1_900_002_000_000_000 };
+    await page.clock.runFor(20_000);
+    await page.locator('#radar [data-status="Stale"]').first().waitFor();
+    assert.ok((await mark.textContent()).startsWith('Stale since'));
+  }));
+
+test('one failed check does not end the watch over the connection', () =>
+  withPage(browser, async (page, server) => {
+    await page.locator('#radar .card').first().waitFor();
+    let failures = 1;
+    await page.route('**/api/status?*', async (route) => {
+      if (failures === 0) return route.continue();
+      failures -= 1;
+      return route.fulfill({ status: 503, json: { error: { code: 'world_unavailable', message: 'busy' } } });
+    });
+    const alert = page.getByRole('alert').getByText('cannot read its world');
+    await alert.waitFor();
+    assert.ok(await page.locator('#radar').getByText('Possibly out of date').isVisible());
+    await alert.waitFor({ state: 'hidden' });
+    await server.stop();
+    await page.getByRole('alert').getByText(LOST).waitFor();
+  }));
+
 test('a regained connection refreshes what is open', () =>
   withPage(browser, async (page) => {
     await page.locator('#radar button.entity').first().tap();

@@ -30,12 +30,15 @@ export class Inspector {
         this.drawer.focus();
         void this.load();
     };
+    isAboutNow() {
+        return this.subject !== null && this.subject.at === undefined;
+    }
     load = async () => {
         if (this.subject === null)
             return "shown";
         const { entityId, at } = this.subject;
         const params = { entity: entityId, ...(at ? atParams(at) : {}) };
-        return this.panel.load("entity", params, (answer) => this.show(answer));
+        return this.panel.load("entity", params, (answer) => this.show(answer), "inspector");
     };
     close = () => {
         this.subject = null;

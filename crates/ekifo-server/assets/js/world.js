@@ -35,7 +35,7 @@ export class WorldSpace {
             hub = this.shape === "graph" ? (answer.hub ?? answer.page.items[0]?.entity_id ?? null) : null;
             if (hub === null)
                 this.showEntities(answer);
-        });
+        }, this.shape === "graph" ? undefined : this.shape);
         if (outcome !== "shown" || hub === null)
             return outcome;
         this.start = hub;
@@ -47,7 +47,7 @@ export class WorldSpace {
     }
     loadGraph(entity) {
         const params = { entity, depth: this.depth, lens: this.lens };
-        return this.panel.load("graph", params, (answer) => this.showGraph(answer));
+        return this.panel.load("graph", params, (answer) => this.showGraph(answer), "graph");
     }
     change(apply) {
         apply();

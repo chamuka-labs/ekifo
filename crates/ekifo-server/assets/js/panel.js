@@ -1,9 +1,11 @@
 import { ask, Disconnected, Refused } from "./api.js";
 import { h } from "./dom.js";
+import { coordinatesLine, COORDINATES } from "./parts.js";
 export class Panel {
     root;
     onConnection;
     request = null;
+    source = null;
     note = h("p", { class: "outdated", hidden: true }, "");
     problem = h("p", { class: "problem", role: "alert", hidden: true });
     content = h("div", {});
@@ -12,7 +14,7 @@ export class Panel {
         this.onConnection = onConnection;
         root.append(this.note, this.problem, this.content);
     }
-    async load(endpoint, params, show) {
+    async load(endpoint, params, show, variant) {
         this.request?.abort();
         const request = new AbortController();
         this.request = request;
@@ -22,7 +24,14 @@ export class Panel {
                 return "superseded";
             this.problem.hidden = true;
             this.setOutdated(null);
-            show(answer);
+            const source = variant === undefined ? null : JSON.stringify([variant, endpoint, params, { ...answer, at: null }]);
+            if (source !== null && source === this.source) {
+                this.content.querySelector(COORDINATES)?.replaceWith(coordinatesLine(answer.at));
+            }
+            else {
+                show(answer);
+                this.source = source;
+            }
             this.onConnection(null);
             return "shown";
         }
@@ -58,6 +67,7 @@ export class Panel {
     clear() {
         this.request?.abort();
         this.content.replaceChildren();
+        this.source = null;
         this.problem.hidden = true;
         this.setOutdated(null);
     }

@@ -6,12 +6,12 @@ import { entityLabel, words } from "./format.js";
 
 const NODE_WIDTH = 190;
 const NODE_HEIGHT = 52;
-const COLUMN_GAP = 170;
+const COLUMN_GAP = 210;
 const ROW_GAP = 28;
 const MARGIN = 16;
 const BEND_PER_ROW = 16;
 const MAX_BEND = 90;
-const LABEL_ROOM = 90;
+const LABEL_ROOM = 150;
 const MAX_LABEL = 24;
 
 export interface Box {
@@ -56,31 +56,58 @@ interface Line {
   anchor: "start" | "middle";
 }
 
-function edgePath(from: Box, to: Box): Line {
-  const middle = (box: Box) => box.y + NODE_HEIGHT / 2;
-  const [y1, y2] = [middle(from), middle(to)];
-  if (from.x === to.x) {
-    const x = from.x + NODE_WIDTH;
-    const rows = Math.abs(y2 - y1) / (NODE_HEIGHT + ROW_GAP);
-    const bend = x + Math.min(MAX_BEND, (rows + 1) * BEND_PER_ROW);
-    // The label starts inside the curve's reach, clear of the boxes to its left.
-    return { d: `M${x} ${y1}C${bend} ${y1} ${bend} ${y2} ${x} ${y2}`, x: x + 6, y: (y1 + y2) / 2, anchor: "start" };
-  }
-  const isForward = from.x < to.x;
-  const x1 = isForward ? from.x + NODE_WIDTH : from.x;
-  const x2 = isForward ? to.x : to.x + NODE_WIDTH;
-  return { d: `M${x1} ${y1}L${x2} ${y2}`, x: (x1 + x2) / 2, y: (y1 + y2) / 2, anchor: "middle" };
+interface Port {
+  x: number;
+  y: number;
 }
 
-/** Relations of the same pair share one line, so their names are stacked beside it. */
-function edgeView(edge: GraphEdge, from: Box, to: Box, stacked: number): SVGElement {
+interface Drawn {
+  edge: GraphEdge;
+  from: Port;
+  to: Port;
+}
+
+/** Gives every edge its own place on the side of a box, so that arrowheads do not share one. */
+function connect(edges: GraphEdge[], boxes: Map<string, Box>): Drawn[] {
+  const sides = new Map<string, { port: Port; towards: number }[]>();
+  const attach = (box: Box, other: Box): Port => {
+    const isRight = other.x >= box.x;
+    const port = { x: isRight ? box.x + NODE_WIDTH : box.x, y: box.y };
+    const key = `${isRight} ${box.node.entity_id}`;
+    const side = sides.get(key) ?? [];
+    side.push({ port, towards: other.y });
+    sides.set(key, side);
+    return port;
+  };
+  const drawn = edges.flatMap((edge) => {
+    const [from, to] = [boxes.get(edge.subject_id), boxes.get(edge.object_id)];
+    return from && to ? [{ edge, from: attach(from, to), to: attach(to, from) }] : [];
+  });
+  for (const side of sides.values()) {
+    side.sort((a, b) => a.towards - b.towards);
+    side.forEach(({ port }, index) => (port.y += (NODE_HEIGHT * (index + 1)) / (side.length + 1)));
+  }
+  return drawn;
+}
+
+function edgePath({ x: x1, y: y1 }: Port, { x: x2, y: y2 }: Port): Line {
+  const y = (y1 + y2) / 2;
+  if (x1 !== x2) return { d: `M${x1} ${y1}L${x2} ${y2}`, x: (x1 + x2) / 2, y, anchor: "middle" };
+  const rows = Math.abs(y2 - y1) / (NODE_HEIGHT + ROW_GAP);
+  const bend = x1 + Math.min(MAX_BEND, (rows + 1) * BEND_PER_ROW);
+  // The label starts clear of the boxes to its left.
+  return { d: `M${x1} ${y1}C${bend} ${y1} ${bend} ${y2} ${x2} ${y2}`, x: x1 + 6, y, anchor: "start" };
+}
+
+/** The line style and the word both say how the relation is known. */
+function edgeView({ edge, from, to }: Drawn): SVGElement {
   const { d, x, y, anchor } = edgePath(from, to);
-  const label = y - 5 - stacked * 14;
+  const label = `${words(edge.predicate)}, ${edge.epistemic_kind}`;
   return s(
     "g",
     { class: `edge line-${edge.epistemic_kind}`, "data-kind": edge.epistemic_kind },
     s("path", { d, "marker-end": "url(#arrow)" }),
-    s("text", { x, y: label, "text-anchor": anchor }, words(edge.predicate)),
+    s("text", { x, y: y - 4, "text-anchor": anchor }, label),
   );
 }
 
@@ -114,16 +141,7 @@ function nodeView(box: Box, onPick: (id: string) => void): SVGElement {
 export function graphView(answer: GraphAnswer, onPick: (id: string) => void): SVGElement {
   const { nodes, edges } = answer.neighborhood;
   const { boxes, width, height } = layout(nodes);
-  const pairs = new Map<string, number>();
-  const lines = edges.flatMap((edge) => {
-    const from = boxes.get(edge.subject_id);
-    const to = boxes.get(edge.object_id);
-    if (!from || !to) return [];
-    const pair = [edge.subject_id, edge.object_id].sort().join(" ");
-    const stacked = pairs.get(pair) ?? 0;
-    pairs.set(pair, stacked + 1);
-    return [edgeView(edge, from, to, stacked)];
-  });
+  const lines = connect(edges, boxes).map(edgeView);
   const arrow = s(
     "marker",
     { id: "arrow", viewBox: "0 0 8 8", refX: 8, refY: 4, markerWidth: 8, markerHeight: 8, orient: "auto" },

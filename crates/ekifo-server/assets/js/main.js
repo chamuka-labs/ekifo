@@ -1,4 +1,4 @@
-import { ask, Disconnected, takeToken } from "./api.js";
+import { ask, Disconnected, Refused, takeToken } from "./api.js";
 import { Chronicle } from "./chronicle.js";
 import { byId, button, h } from "./dom.js";
 import { Inspector } from "./inspector.js";
@@ -7,8 +7,10 @@ import { legend } from "./provenance.js";
 import { Radar } from "./radar.js";
 import { WorldSpace } from "./world.js";
 const POLL_MS = 3000;
+const POLLS_PER_AGE_CHECK = 5;
 const LOST = {
     unreachable: "Cannot reach Ekifo. What you see may be out of date. Is ekifo serve still running?",
+    unavailable: "Ekifo is running but cannot read its world. What you see may be out of date.",
     token: "This page has no valid access. Open the address that ekifo serve printed.",
 };
 const banner = byId("connection");
@@ -16,6 +18,7 @@ const message = h("span", {});
 banner.append(message, button("Try again", () => void check()));
 let needsRefresh = false;
 let head = null;
+let polls = 0;
 let active = "radar";
 const panels = {
     radar: new Panel(byId("radar"), setConnection),
@@ -60,23 +63,42 @@ async function check() {
         status = await ask("status");
     }
     catch (error) {
-        if (!(error instanceof Disconnected))
+        if (error instanceof Disconnected)
+            setConnection(error);
+        else if (error instanceof Refused)
+            setConnection(new Disconnected("unavailable"));
+        else
             throw error;
-        setConnection(error);
         return;
     }
     byId("world-name").textContent = status.world;
     const isCurrent = !needsRefresh && status.head === head;
     head = status.head;
-    if (isCurrent)
+    if (isCurrent) {
+        polls += 1;
+        if (polls % POLLS_PER_AGE_CHECK === 0)
+            await refreshPresent();
         return;
+    }
     needsRefresh = false;
     await Promise.all([workspaces[active].load(), inspector.load()]);
 }
+async function refreshPresent() {
+    const views = [];
+    if (active !== "chronicle")
+        views.push(workspaces[active].load());
+    if (inspector.isAboutNow())
+        views.push(inspector.load());
+    await Promise.all(views);
+}
 async function watch() {
-    if (!document.hidden)
-        await check();
-    setTimeout(() => void watch(), POLL_MS);
+    try {
+        if (!document.hidden)
+            await check();
+    }
+    finally {
+        setTimeout(() => void watch(), POLL_MS);
+    }
 }
 takeToken();
 for (const tab of document.querySelectorAll("[data-workspace]")) {

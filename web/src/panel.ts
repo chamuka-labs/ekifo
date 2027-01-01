@@ -1,13 +1,16 @@
 // A part of the page that shows one answer and says when that answer may be out of date.
 
-import { ask, Disconnected, Refused } from "./api.js";
+import { ask, Disconnected, Refused, type Answer } from "./api.js";
 import { h, type Child } from "./dom.js";
+import { coordinatesLine, COORDINATES } from "./parts.js";
 
 /** `superseded` means that a newer request of the same panel took over. */
 export type Outcome = "shown" | "failed" | "superseded";
 
 export class Panel {
   private request: AbortController | null = null;
+  /** What the content was made from, when it can be made again from the same answer. */
+  private source: string | null = null;
   private readonly note = h("p", { class: "outdated", hidden: true }, "");
   private readonly problem = h("p", { class: "problem", role: "alert", hidden: true });
   private readonly content = h("div", {});
@@ -19,11 +22,17 @@ export class Panel {
     root.append(this.note, this.problem, this.content);
   }
 
-  /** Asks the server and hands the answer to `show`. Only the latest request of a panel counts. */
-  async load<T>(
+  /**
+   * Asks the server and hands the answer to `show`. Only the latest request of a panel counts.
+   *
+   * With a `variant`, which names how the answer is laid out, an answer that differs from the last one
+   * only in its coordinates leaves the content alone. Refreshing then does not close what is open.
+   */
+  async load<T extends Answer>(
     endpoint: string,
     params: Record<string, string | number | undefined>,
     show: (answer: T) => void,
+    variant?: string,
   ): Promise<Outcome> {
     this.request?.abort();
     const request = new AbortController();
@@ -33,7 +42,14 @@ export class Panel {
       if (request.signal.aborted) return "superseded";
       this.problem.hidden = true;
       this.setOutdated(null);
-      show(answer);
+      const source =
+        variant === undefined ? null : JSON.stringify([variant, endpoint, params, { ...answer, at: null }]);
+      if (source !== null && source === this.source) {
+        this.content.querySelector(COORDINATES)?.replaceWith(coordinatesLine(answer.at));
+      } else {
+        show(answer);
+        this.source = source;
+      }
       this.onConnection(null);
       return "shown";
     } catch (error) {
@@ -69,6 +85,7 @@ export class Panel {
   clear(): void {
     this.request?.abort();
     this.content.replaceChildren();
+    this.source = null;
     this.problem.hidden = true;
     this.setOutdated(null);
   }

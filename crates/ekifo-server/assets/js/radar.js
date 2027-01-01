@@ -17,7 +17,7 @@ export class Radar {
         this.panel = panel;
         this.inspect = inspect;
     }
-    load = () => this.panel.load("radar", { offset: this.trail.offset }, (answer) => this.show(answer));
+    load = () => this.panel.load("radar", { offset: this.trail.offset }, (answer) => this.show(answer), "radar");
     show(answer) {
         const { page } = answer;
         this.panel.render(h("h2", {}, "Bridge Radar"), h("p", {}, page.total === 0

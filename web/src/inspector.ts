@@ -33,11 +33,16 @@ export class Inspector {
     void this.load();
   };
 
+  /** Whether the age of what is shown grows, which it does not at fixed coordinates. */
+  isAboutNow(): boolean {
+    return this.subject !== null && this.subject.at === undefined;
+  }
+
   load = async (): Promise<Outcome> => {
     if (this.subject === null) return "shown";
     const { entityId, at } = this.subject;
     const params = { entity: entityId, ...(at ? atParams(at) : {}) };
-    return this.panel.load<EntityAnswer>("entity", params, (answer) => this.show(answer));
+    return this.panel.load<EntityAnswer>("entity", params, (answer) => this.show(answer), "inspector");
   };
 
   close = (): void => {

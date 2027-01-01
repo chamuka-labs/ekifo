@@ -24,7 +24,7 @@ export class Radar {
   ) {}
 
   load = (): Promise<Outcome> =>
-    this.panel.load<RadarAnswer>("radar", { offset: this.trail.offset }, (answer) => this.show(answer));
+    this.panel.load<RadarAnswer>("radar", { offset: this.trail.offset }, (answer) => this.show(answer), "radar");
 
   private show(answer: RadarAnswer): void {
     const { page } = answer;

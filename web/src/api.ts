@@ -203,11 +203,13 @@ type Param = string | number | undefined;
 
 const TOKEN_KEY = "ekifo.token";
 const TOKEN_FRAGMENT = "#token=";
+const REQUEST_TIMEOUT = 408;
+const SERVER_ERROR = 500;
 const TIMEOUT_MS = 15_000;
 
-/** The server could not be reached, or it no longer accepts this page's token. */
+/** The server could not be reached, cannot read its world or does not accept this page's token. */
 export class Disconnected extends Error {
-  constructor(readonly reason: "unreachable" | "token") {
+  constructor(readonly reason: "unreachable" | "unavailable" | "token") {
     super(reason);
   }
 }
@@ -252,6 +254,9 @@ export async function ask<T>(
     throw new Disconnected("unreachable");
   }
   if (response.status === 401) throw new Disconnected("token");
+  if (response.status >= SERVER_ERROR || response.status === REQUEST_TIMEOUT) {
+    throw new Disconnected("unavailable");
+  }
   if (!response.ok) {
     const refusal = body as { error?: { message?: string } };
     throw new Refused(refusal.error?.message ?? `status ${response.status}`);

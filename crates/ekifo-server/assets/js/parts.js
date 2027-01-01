@@ -41,6 +41,7 @@ export function pager(page, trail, reload) {
     };
     return h("nav", { class: "pager", "aria-label": "Pages" }, button("Previous", back, { disabled: page.offset === 0, "data-key": "page:previous" }), h("span", {}, `${shown} of ${page.total}`), button("Next", next, { disabled: !page.truncated, "data-key": "page:next" }));
 }
+export const COORDINATES = "[data-coordinates]";
 export function coordinatesLine(at) {
-    return h("p", { class: "quiet" }, `True at ${instant(at.valid_at_us)}, as known at seq ${at.known_at_seq}. Age judged at ${instant(at.evaluated_at_us)}.`);
+    return h("p", { class: "quiet", "data-coordinates": true }, `True at ${instant(at.valid_at_us)}, as known at seq ${at.known_at_seq}. Age judged at ${instant(at.evaluated_at_us)}.`);
 }

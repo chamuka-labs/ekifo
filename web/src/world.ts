@@ -42,7 +42,7 @@ export class WorldSpace {
     const outcome = await this.panel.load<WorldAnswer>("world", params, (answer) => {
       hub = this.shape === "graph" ? (answer.hub ?? answer.page.items[0]?.entity_id ?? null) : null;
       if (hub === null) this.showEntities(answer);
-    });
+    }, this.shape === "graph" ? undefined : this.shape);
     if (outcome !== "shown" || hub === null) return outcome;
     this.start = hub;
     return this.loadGraph(hub);
@@ -55,7 +55,7 @@ export class WorldSpace {
 
   private loadGraph(entity: string): Promise<Outcome> {
     const params = { entity, depth: this.depth, lens: this.lens };
-    return this.panel.load<GraphAnswer>("graph", params, (answer) => this.showGraph(answer));
+    return this.panel.load<GraphAnswer>("graph", params, (answer) => this.showGraph(answer), "graph");
   }
 
   private change(apply: () => void): void {

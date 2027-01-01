@@ -85,10 +85,37 @@ test('each axis is told apart by a mark and by words, without color', () =>
         color: getComputedStyle(one).color,
       })),
     );
-    assert.equal(marks.length, 12);
+    assert.equal(marks.length, 18);
     assert.equal(new Set(marks.map((mark) => mark.glyph)).size, marks.length);
     assert.equal(new Set(marks.map((mark) => mark.words)).size, marks.length);
     assert.equal(new Set(marks.map((mark) => mark.color)).size, 1);
+    const lines = await page.locator('#legend .edge path').evaluateAll((all) =>
+      all.map((one) => `${getComputedStyle(one).strokeDasharray} ${getComputedStyle(one).strokeWidth}`),
+    );
+    assert.equal(lines.length, 6);
+    assert.equal(new Set(lines).size, lines.length);
+  }));
+
+test('a drawn relation says how it is known in words and by its line', () =>
+  withPage(browser, async (page) => {
+    const kinds = ['observed', 'reported', 'inferred'];
+    await page.route('**/api/graph?*', async (route) => {
+      const response = await route.fetch();
+      const answer = await response.json();
+      answer.neighborhood.edges.forEach((edge, index) => (edge.epistemic_kind = kinds[index % kinds.length]));
+      await route.fulfill({ response, json: answer });
+    });
+    await tab(page, 'World').tap();
+    await page.locator('#world .edge').first().waitFor();
+    const edges = await page.locator('#world .edge').evaluateAll((all) =>
+      all.map((one) => {
+        const { strokeDasharray, strokeWidth } = getComputedStyle(one.querySelector('path'));
+        return { kind: one.dataset.kind, words: one.textContent, line: `${strokeDasharray} ${strokeWidth}` };
+      }),
+    );
+    for (const { kind, words } of edges) assert.ok(words.endsWith(`, ${kind}`), words);
+    assert.equal(new Set(edges.map((edge) => edge.kind)).size, kinds.length);
+    assert.equal(new Set(edges.map((edge) => edge.line)).size, kinds.length);
   }));
 
 test('the Inspector tells assertions that count from those that do not', () =>

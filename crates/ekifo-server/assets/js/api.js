@@ -1,5 +1,7 @@
 const TOKEN_KEY = "ekifo.token";
 const TOKEN_FRAGMENT = "#token=";
+const REQUEST_TIMEOUT = 408;
+const SERVER_ERROR = 500;
 const TIMEOUT_MS = 15_000;
 export class Disconnected extends Error {
     reason;
@@ -44,6 +46,9 @@ export async function ask(endpoint, params = {}, signal) {
     }
     if (response.status === 401)
         throw new Disconnected("token");
+    if (response.status >= SERVER_ERROR || response.status === REQUEST_TIMEOUT) {
+        throw new Disconnected("unavailable");
+    }
     if (!response.ok) {
         const refusal = body;
         throw new Refused(refusal.error?.message ?? `status ${response.status}`);

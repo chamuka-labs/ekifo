@@ -86,6 +86,11 @@ export function resolutionView(resolution) {
     const kind = resolution.epistemic_kind;
     return h("div", { class: `resolution ${kind ? `line-${kind}` : ""}` }, valueMark(resolution.value), h("div", { class: "marks" }, kind ? kindMark(kind) : null, freshnessMark(resolution.freshness), healthMark(resolution.source_health)));
 }
+function lineSample(kind) {
+    const line = s("g", { class: `edge line-${kind}` }, s("path", { d: "M0 8h48" }));
+    const sample = s("svg", { class: "sample", viewBox: "0 0 48 16", "aria-hidden": "true" }, line);
+    return mark("line", kind, sample, `${KIND_WORDS[kind]} relation`);
+}
 export function legend() {
     const since_us = 0;
     const plain = (element) => {
@@ -95,7 +100,7 @@ export function legend() {
         return h("li", {}, element);
     };
     const row = (title, items) => h("div", {}, h("h3", {}, title), h("ul", { class: "marks" }, ...items.map(plain)));
-    return h("details", { class: "legend" }, h("summary", {}, "What the marks mean"), row("How it is known", KINDS.map(kindMark)), row("Age of the value", [
+    return h("details", { class: "legend" }, h("summary", {}, "What the marks mean"), row("How it is known", KINDS.map(kindMark)), row("Lines in the graph", KINDS.map(lineSample)), row("Age of the value", [
         freshnessMark({ status: "Fresh" }),
         freshnessMark({ status: "Stale", since_us }),
         freshnessMark({ status: "NotApplicable" }),

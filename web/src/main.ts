@@ -1,6 +1,6 @@
 // Starts the page: three workspaces, one Inspector Drawer and the state of the connection.
 
-import { ask, Disconnected, takeToken, type Status } from "./api.js";
+import { ask, Disconnected, Refused, takeToken, type Status } from "./api.js";
 import { Chronicle } from "./chronicle.js";
 import { byId, button, h } from "./dom.js";
 import { Inspector } from "./inspector.js";
@@ -12,8 +12,11 @@ import { WorldSpace } from "./world.js";
 type Name = "radar" | "world" | "chronicle";
 
 const POLL_MS = 3000;
+/** Values go stale and sources go quiet without any event, so views of the present are asked again. */
+const POLLS_PER_AGE_CHECK = 5;
 const LOST = {
   unreachable: "Cannot reach Ekifo. What you see may be out of date. Is ekifo serve still running?",
+  unavailable: "Ekifo is running but cannot read its world. What you see may be out of date.",
   token: "This page has no valid access. Open the address that ekifo serve printed.",
 } as const;
 
@@ -24,6 +27,7 @@ banner.append(message, button("Try again", () => void check()));
 /** Something on screen dates from before the connection was lost. */
 let needsRefresh = false;
 let head: number | null = null;
+let polls = 0;
 let active: Name = "radar";
 
 const panels = {
@@ -64,28 +68,43 @@ function open(name: Name): void {
   void workspaces[name].load();
 }
 
-/** Looks for a lost or regained connection and for new events. */
+/** Looks for a lost or regained connection, for new events and for the passing of time. */
 async function check(): Promise<void> {
   let status: Status;
   try {
     status = await ask<Status>("status");
   } catch (error) {
-    if (!(error instanceof Disconnected)) throw error;
-    setConnection(error);
+    if (error instanceof Disconnected) setConnection(error);
+    else if (error instanceof Refused) setConnection(new Disconnected("unavailable"));
+    else throw error;
     return;
   }
   byId("world-name").textContent = status.world;
   const isCurrent = !needsRefresh && status.head === head;
   head = status.head;
-  if (isCurrent) return;
+  if (isCurrent) {
+    polls += 1;
+    if (polls % POLLS_PER_AGE_CHECK === 0) await refreshPresent();
+    return;
+  }
   // Set first, because a request that fails below sets it again.
   needsRefresh = false;
   await Promise.all([workspaces[active].load(), inspector.load()]);
 }
 
+async function refreshPresent(): Promise<void> {
+  const views = [];
+  if (active !== "chronicle") views.push(workspaces[active].load());
+  if (inspector.isAboutNow()) views.push(inspector.load());
+  await Promise.all(views);
+}
+
 async function watch(): Promise<void> {
-  if (!document.hidden) await check();
-  setTimeout(() => void watch(), POLL_MS);
+  try {
+    if (!document.hidden) await check();
+  } finally {
+    setTimeout(() => void watch(), POLL_MS);
+  }
 }
 
 takeToken();

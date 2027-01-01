@@ -1,7 +1,7 @@
 //! Questions the web UI asks about the world. Every list is bounded and says what it leaves out.
 
 use std::collections::BTreeMap;
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use ekifo_core::{
@@ -33,16 +33,10 @@ struct Page {
 
 pub fn answer(store: &Mutex<Store>, endpoint: &str, query: &Query) -> Result<Response, Refusal> {
     let params = Params::new(query)?;
-    // Nothing writes through this store, so a panic in another request cannot have left it half changed.
-    let mut store = store.lock().unwrap_or_else(PoisonError::into_inner);
+    // A panic while reading new events can leave the world half updated, so it is not served after one.
+    let mut store = store.lock().map_err(|_| world_unavailable())?;
     // Without this, content that another process has redacted would still be served.
-    store.refresh().map_err(|_| {
-        Refusal::new(
-            503,
-            "world_unavailable",
-            "the world database could not be read",
-        )
-    })?;
+    store.refresh().map_err(|_| world_unavailable())?;
     let body = match endpoint {
         "status" => status(&store, params)?,
         "radar" => radar_page(&store, params)?,
@@ -259,6 +253,14 @@ fn page_of(
         offset,
         total,
     }
+}
+
+fn world_unavailable() -> Refusal {
+    Refusal::new(
+        503,
+        "world_unavailable",
+        "the world database could not be read",
+    )
 }
 
 fn unknown_entity() -> Refusal {

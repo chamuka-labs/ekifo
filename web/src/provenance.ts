@@ -135,6 +135,12 @@ export function resolutionView(resolution: Resolution): HTMLElement {
   );
 }
 
+function lineSample(kind: Kind): HTMLElement {
+  const line = s("g", { class: `edge line-${kind}` }, s("path", { d: "M0 8h48" }));
+  const sample = s("svg", { class: "sample", viewBox: "0 0 48 16", "aria-hidden": "true" }, line);
+  return mark("line", kind, sample, `${KIND_WORDS[kind]} relation`);
+}
+
 export function legend(): HTMLElement {
   const since_us = 0;
   const plain = (element: HTMLElement) => {
@@ -150,6 +156,7 @@ export function legend(): HTMLElement {
     { class: "legend" },
     h("summary", {}, "What the marks mean"),
     row("How it is known", KINDS.map(kindMark)),
+    row("Lines in the graph", KINDS.map(lineSample)),
     row("Age of the value", [
       freshnessMark({ status: "Fresh" }),
       freshnessMark({ status: "Stale", since_us }),
