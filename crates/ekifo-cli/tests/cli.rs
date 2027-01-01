@@ -237,6 +237,28 @@ fn a_scenario_can_be_recorded_listed_and_run_again() {
 }
 
 #[test]
+fn a_gap_cannot_drive_the_terminal_with_names_from_the_scenario_file() {
+    let dir = demo();
+    let dir = dir.path();
+    // A load without a known power is never simulated, so the schema does not check these names.
+    let spec = serde_json::json!({
+        "name": "Hostile names",
+        "energy": [{
+            "entity_id": NODE,
+            "power_property": "power\u{1b}[31m",
+            "energy_property": "energy\u{1b}[2J",
+            "duration_s": 1,
+        }],
+    });
+    let file = dir.join("hostile.json");
+    std::fs::write(&file, spec.to_string()).unwrap();
+    let shown = text(dir, &["scenario", "create", file.to_str().unwrap()]);
+    assert!(shown.contains("GAP  energy\u{fffd}[2J"), "{shown}");
+    assert!(shown.contains("power\u{fffd}[31m is unknown"), "{shown}");
+    assert!(!shown.contains('\u{1b}'), "{shown}");
+}
+
+#[test]
 fn evidence_and_compare_cite_both_sides_of_a_dispute() {
     let dir = demo();
     let dir = dir.path();
