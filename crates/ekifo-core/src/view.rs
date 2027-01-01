@@ -7,7 +7,8 @@ use serde_json::{Value, json};
 
 use crate::canonical::to_canonical;
 use crate::model::{
-    Assertion, Body, Claim, ConflictResolution, EpistemicKind, Event, Lens, content_text,
+    Assertion, Body, Claim, ConflictResolution, EpistemicKind, Event, Lens, Policy,
+    SourceRegistration, content_text,
 };
 use crate::world::{Version, World, follow};
 
@@ -135,6 +136,8 @@ pub struct View<'w> {
     world: &'w World,
     at: At,
     aliases: HashMap<&'w str, &'w str>,
+    /// Plans, forecasts and simulations recorded up to this position are left out.
+    forward_after_seq: i64,
 }
 
 /// An assertion that holds at the view's coordinates.
@@ -156,6 +159,7 @@ impl World {
             world: self,
             at,
             aliases,
+            forward_after_seq: 0,
         }
     }
 }
@@ -167,6 +171,14 @@ impl<'w> View<'w> {
 
     pub fn at(&self) -> At {
         self.at
+    }
+
+    /// The same view, but blind to plans, forecasts and simulations recorded up to `seq`.
+    ///
+    /// A scenario must not mix its claims with the forward claims its baseline already held.
+    pub fn with_forward_after(mut self, seq: i64) -> Self {
+        self.forward_after_seq = seq;
+        self
     }
 
     pub fn canonical<'a>(&self, id: &'a str) -> &'a str
@@ -226,7 +238,8 @@ impl<'w> View<'w> {
             && version.is_valid_at(self.at.valid_at_us);
         let event = &self.world.events()[version.event];
         let assertion = event.assertion().filter(|_| holds)?;
-        Some(Held { event, assertion })
+        let hidden = assertion.epistemic_kind.is_forward() && event.seq <= self.forward_after_seq;
+        (!hidden).then_some(Held { event, assertion })
     }
 
     fn live(&self, entity: &str, property: &str, lens: Lens) -> Vec<Held<'w>> {
@@ -266,14 +279,17 @@ impl<'w> View<'w> {
         Some(&world.events()[index])
     }
 
+    /// The policy in force at `known_at_seq`.
+    pub fn policy(&self) -> Option<&'w Policy> {
+        let world = self.world;
+        world.policy(world.latest_known(&world.policies, self.at.known_at_seq)?)
+    }
+
     fn freshness(&self, found: &[Held], property: &str, lens: Lens) -> Freshness {
         let newest = found.iter().map(|h| h.assertion.valid_from_us).max();
-        let ttl_us = self.policy_event().and_then(|event| match &event.body {
-            Body::PolicyActivated(policy) => {
-                let rule = policy.freshness_ttl.iter().find(|r| r.property == property);
-                rule.map(|r| r.ttl_us)
-            }
-            _ => None,
+        let ttl_us = self.policy().and_then(|policy| {
+            let rule = policy.freshness_ttl.iter().find(|r| r.property == property);
+            rule.map(|r| r.ttl_us)
         });
         let (Some(newest), Some(ttl_us), Lens::Current) = (newest, ttl_us, lens) else {
             return Freshness::NotApplicable;
@@ -301,20 +317,47 @@ impl<'w> View<'w> {
 
     fn heartbeat_deadline(&self, source_id: &str) -> Option<i64> {
         let world = self.world;
-        let seq = self.at.known_at_seq;
-        let registrations = world.registrations.iter().rev();
-        let registration = registrations
-            .map(|&i| &world.events()[i])
-            .filter(|event| event.seq <= seq)
-            .find_map(|event| match &event.body {
-                Body::SourceRegistered(s) if s.registered_source_id == source_id => Some(s),
-                _ => None,
-            })?;
+        let (_, registration) = self.registration(source_id)?;
         let timeout_us = registration
             .heartbeat_timeout_us
             .filter(|_| registration.monitored)?;
+        let seq = self.at.known_at_seq;
         let heard = world.latest_known(world.by_source.get(source_id)?, seq)?;
         Some(world.events()[heard].ingested_us + timeout_us)
+    }
+
+    /// Whether the assertion made by this event had been withdrawn by `known_at_seq`.
+    pub(crate) fn is_retracted(&self, event: usize) -> bool {
+        let world = self.world;
+        let claim = world.events()[event].assertion().map(|a| &a.claim);
+        let versions = match claim {
+            Some(Claim::Property { property, .. }) => world.by_property.get(property),
+            _ => Some(&world.relations),
+        };
+        // Only a retraction leaves a known assertion without an open version.
+        let mut versions = versions
+            .into_iter()
+            .flatten()
+            .map(|&i| &world.versions()[i]);
+        !versions.any(|v| v.event == event && v.is_known_at(self.at.known_at_seq))
+    }
+
+    /// The latest known event that registers this source.
+    pub(crate) fn registration(
+        &self,
+        source_id: &str,
+    ) -> Option<(&'w Event, &'w SourceRegistration)> {
+        let world = self.world;
+        let registrations = world.registrations.iter().rev();
+        registrations
+            .map(|&i| &world.events()[i])
+            .filter(|event| event.seq <= self.at.known_at_seq)
+            .find_map(|event| match &event.body {
+                Body::SourceRegistered(s) if s.registered_source_id == source_id => {
+                    Some((event, s))
+                }
+                _ => None,
+            })
     }
 
     /// Every relation that holds here, with the events that assert it.

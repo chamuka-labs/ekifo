@@ -3,10 +3,11 @@
 use std::path::Path;
 
 use ekifo_core::{
-    At, Diff, EpistemicKind, Evidence, Freshness, Lens, Neighborhood, RadarItem, RelationChange,
-    Resolution, Signal, SourceHealth, ValueAxis, View, canonical::to_canonical,
+    At, Cause, Comparison, ComparisonRow, Diff, EpistemicKind, Evidence, Finding, Freshness, Lens,
+    Link, Neighborhood, Outcome, RadarItem, RelationChange, Resolution, Signal, SourceHealth,
+    Spine, ValueAxis, View, canonical::to_canonical,
 };
-use ekifo_store::{Absence, Ingested, Manifest, Replayed, Store};
+use ekifo_store::{Absence, Ingested, Manifest, Replayed, SavedScenario, Store};
 use serde_json::{Value, json};
 
 use crate::harvest::{Harvested, UNSAFE_NAME};
@@ -258,6 +259,153 @@ pub fn diff(before: At, after: At, changes: &Diff) -> String {
         out += &evidence(&changes.decisions);
     }
     out
+}
+
+pub fn spine(at: At, spine: &Spine) -> String {
+    let mut out = format!(
+        "{}\n\n{} {}{}\n    entity {}\n{}",
+        coordinates(at),
+        label(spine.entity_name.as_deref()),
+        spine.property,
+        lens(spine.lens),
+        spine.entity_id,
+        axes(&spine.resolution),
+    );
+    out += &claims(&spine.claims);
+    if let Some(decision) = &spine.decided_by {
+        out += "    decided by\n";
+        out += &evidence(std::slice::from_ref(decision));
+    }
+    if spine.truncated {
+        out += "    Truncated: there are more claims behind this.\n";
+    }
+    out
+}
+
+/// Claims indented by how many derivations lie between them and the answer.
+fn claims(links: &[Link]) -> String {
+    links.iter().map(claim).collect()
+}
+
+fn claim(link: &Link) -> String {
+    let indent = "  ".repeat(link.depth as usize);
+    let value = match &link.value {
+        Some(value) => measured(value, link.unit.as_deref()),
+        None => "redacted".into(),
+    };
+    let rule = link.derivation_rule.as_deref().map(clean);
+    let rule = rule.map(|rule| format!(" by {rule}")).unwrap_or_default();
+    let retracted = if link.retracted { ", retracted" } else { "" };
+    let kind = link.evidence.epistemic_kind;
+    let kind = kind.map_or("", EpistemicKind::as_str);
+    format!(
+        "{indent}    {kind} {value}{rule}{retracted}\n{indent}{}",
+        evidence(std::slice::from_ref(&link.evidence))
+    )
+}
+
+pub fn comparison(at: At, found: &Comparison) -> String {
+    format!("{}\n{}", coordinates(at), findings(found))
+}
+
+fn findings(found: &Comparison) -> String {
+    let proposed = found.lens.as_str();
+    let mut out = format!(
+        "{} {proposed} or expected values compared with the present\n",
+        found.values.len()
+    );
+    for row in &found.values {
+        out += &format!(
+            "\n{}  {} {}: now {}, {proposed} {}\n{}",
+            finding(row.finding),
+            label(row.current.entity_name.as_deref()),
+            row.current.property,
+            value(&row.current.resolution.value),
+            value(&row.proposed.resolution.value),
+            grounds(row),
+        );
+    }
+    for change in &found.relations_missing {
+        out += &relation('?', change);
+    }
+    out
+}
+
+/// The claims on both sides. When there are none, the policy that expects the value.
+fn grounds(row: &ComparisonRow) -> String {
+    let claims = claims(&row.current.claims) + &claims(&row.proposed.claims);
+    match &row.current.policy {
+        Some(policy) if claims.is_empty() => evidence(std::slice::from_ref(policy)),
+        _ => claims,
+    }
+}
+
+fn finding(finding: Finding) -> &'static str {
+    match finding {
+        Finding::Agrees => "AGREES",
+        Finding::Differs => "DIFFERS",
+        Finding::Missing => "MISSING",
+        Finding::Undecided => "UNDECIDED",
+    }
+}
+
+pub fn scenarios(saved: &[SavedScenario]) -> String {
+    let mut out = format!("{} scenarios\n", saved.len());
+    for saved in saved {
+        let scenario = &saved.scenario;
+        out += &format!(
+            "{}  seq {}  {}\n",
+            scenario.scenario_id,
+            scenario.anchors.known_at_seq,
+            clean(&scenario.spec.name)
+        );
+    }
+    out
+}
+
+pub fn scenario(saved: &SavedScenario, outcome: &Outcome) -> String {
+    let scenario = &saved.scenario;
+    let energy = &outcome.energy;
+    let reproduced = if saved.is_reproduced_by(outcome) {
+        "The result is the same as when it was recorded."
+    } else {
+        "The result differs from when it was recorded. An input may have been redacted since."
+    };
+    let mut out = format!(
+        "Scenario \"{}\" {}\nBaseline {}\n{reproduced}\n",
+        clean(&scenario.spec.name),
+        scenario.scenario_id,
+        coordinates(scenario.anchors.at()),
+    );
+    if !scenario.spec.energy.is_empty() {
+        let extent = if energy.complete {
+            "all loads"
+        } else {
+            "only the loads with a known power"
+        };
+        out += &format!("Energy {} mJ, {extent}\n", energy.known_mj);
+    }
+    for gap in &energy.gaps {
+        out += &format!(
+            "\nGAP  {} of {}: {} {}\n{}",
+            gap.energy_property,
+            gap.entity_id,
+            gap.power_property,
+            cause(gap.cause),
+            evidence(&gap.evidence)
+        );
+    }
+    out + "\n" + &findings(&outcome.comparison)
+}
+
+fn cause(cause: Cause) -> &'static str {
+    match cause {
+        Cause::Unknown => "is unknown",
+        Cause::Conflict => "is disputed",
+        Cause::Redacted => "is redacted",
+        Cause::WrongUnit => "is not in mW",
+        Cause::NotInteger => "is not a whole number of mW",
+    }
 }
 
 fn relation(sign: char, change: &RelationChange) -> String {

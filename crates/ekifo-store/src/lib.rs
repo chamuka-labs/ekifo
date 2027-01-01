@@ -7,6 +7,7 @@ mod graph;
 mod ingest;
 mod journal;
 mod projection;
+mod scenario;
 mod scope;
 
 use std::ffi::OsString;
@@ -23,6 +24,7 @@ use bundle::Bundle;
 pub use bundle::{Manifest, parse_events};
 pub use error::{Error, Result};
 pub use ingest::{Absence, Ingested};
+pub use scenario::{Baseline, SavedScenario, ScenarioWriter};
 pub use scope::{Omitted, Scope};
 
 /// `EKIF` in ASCII, so other tools can tell what the file is.
@@ -131,31 +133,10 @@ impl Store {
 
     /// Opens an existing world and replays its journal, checking every digest on the way.
     pub fn open(path: &Path) -> Result<Self> {
-        if !path.is_file() {
-            return Err(Error::Unusable(format!(
-                "there is no world at {}",
-                path.display()
-            )));
-        }
-        let conn = connect(path)?;
-        let pragma = |name| conn.pragma_query_value(None, name, |row| row.get::<_, i64>(0));
-        if pragma("application_id")? != APPLICATION_ID {
-            return Err(Error::Unusable("the file is not an Ekifo world".into()));
-        }
-        let version = pragma("user_version")?;
-        if version != SCHEMA_VERSION {
-            return Err(Error::Unusable(format!(
-                "the world uses schema {version}, this build reads {SCHEMA_VERSION}"
-            )));
-        }
-        configure(&conn)?;
-        let about = "SELECT name, origin_id, omitted FROM world";
-        let (name, origin_id, omitted) = conn.query_row(about, [], |row| {
-            Ok((row.get(0)?, row.get(1)?, row.get::<_, String>(2)?))
-        })?;
-        let omitted: Omitted = serde_json::from_str(&omitted)
-            .map_err(|error| Error::Unusable(format!("the world is damaged: {error}")))?;
-        let world = journal::load(&conn, empty_world(&omitted))?;
+        let conn = connect_existing(path)?;
+        let about = "SELECT name, origin_id FROM world";
+        let (name, origin_id) = conn.query_row(about, [], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        let (world, omitted) = load_world(&conn)?;
         Ok(Self {
             conn,
             world,
@@ -303,6 +284,16 @@ impl Store {
     }
 }
 
+/// Replays the journal, together with what a scoped copy says it lacks.
+fn load_world(conn: &Connection) -> Result<(World, Omitted)> {
+    let omitted = "SELECT omitted FROM world";
+    let omitted: String = conn.query_row(omitted, [], |row| row.get(0))?;
+    let omitted: Omitted = serde_json::from_str(&omitted)
+        .map_err(|error| Error::Unusable(format!("the world is damaged: {error}")))?;
+    let world = journal::load(conn, empty_world(&omitted))?;
+    Ok((world, omitted))
+}
+
 fn empty_world(omitted: &Omitted) -> World {
     if omitted.excluded_events > 0 {
         World::partial()
@@ -376,6 +367,29 @@ fn write_event(tx: &Transaction, world: &mut World, event: Event) -> Result<()> 
     }
     projection::update(tx, world, event, &delta)?;
     graph::check(tx, world, event, &delta)
+}
+
+/// Connects to a file that is an Ekifo world of this schema.
+fn connect_existing(path: &Path) -> Result<Connection> {
+    if !path.is_file() {
+        return Err(Error::Unusable(format!(
+            "there is no world at {}",
+            path.display()
+        )));
+    }
+    let conn = connect(path)?;
+    let pragma = |name| conn.pragma_query_value(None, name, |row| row.get::<_, i64>(0));
+    if pragma("application_id")? != APPLICATION_ID {
+        return Err(Error::Unusable("the file is not an Ekifo world".into()));
+    }
+    let version = pragma("user_version")?;
+    if version != SCHEMA_VERSION {
+        return Err(Error::Unusable(format!(
+            "the world uses schema {version}, this build reads {SCHEMA_VERSION}"
+        )));
+    }
+    configure(&conn)?;
+    Ok(conn)
 }
 
 fn connect(path: &Path) -> Result<Connection> {
