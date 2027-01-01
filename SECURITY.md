@@ -12,7 +12,7 @@ database, journal export, token or log that contains private information.
 
 ## Trust boundary
 
-Ekifo is local-first. The planned `ekifo serve` command is designed for use on
+Ekifo is local-first. The `ekifo serve` command is designed for use on
 one machine by its owner:
 
 - It binds to `127.0.0.1` on an ephemeral port only. It is not built to be
@@ -20,6 +20,14 @@ one machine by its owner:
   unsupported.
 - It checks `Host` and `Origin` exactly, sends no permissive CORS headers,
   requires a bearer token and serves a strict Content Security Policy.
+- Browsers leave `Origin` out of same-origin `GET` requests, so a `GET` without one
+  is accepted if it has the exact `Host` and the token. Any `Origin` that is sent must
+  match.
+- It is read only. It answers `GET` requests and reads the database through a
+  connection that refuses writes.
+- The address it prints contains the token. Anyone on the machine who has that
+  address can read the world until the command stops. The page keeps the token
+  in the tab's session storage.
 - A process running as the same operating system user can read the world
   database file and is outside the boundary that Ekifo can defend.
 - World database files are not encrypted by Ekifo. Use full disk encryption if

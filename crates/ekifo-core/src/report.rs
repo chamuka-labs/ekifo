@@ -1,13 +1,13 @@
 //! Radar (what needs attention) and diff (what changed between two knowledge positions).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
 use crate::model::{Body, Claim, EpistemicKind, Event, Lens};
-use crate::view::{Answer, Freshness, Resolution, SourceHealth, ValueAxis, View};
+use crate::view::{Answer, EdgeKey, Freshness, Resolution, SourceHealth, ValueAxis, View};
 
-const LENSES: [Lens; 4] = [
+pub(crate) const LENSES: [Lens; 4] = [
     Lens::Current,
     Lens::Intended,
     Lens::Predicted,
@@ -168,7 +168,7 @@ fn signals(resolution: &Resolution, is_expected: bool) -> Vec<Signal> {
     .collect()
 }
 
-fn expected_properties(view: &View) -> BTreeSet<(String, String)> {
+pub(crate) fn expected_properties(view: &View) -> BTreeSet<(String, String)> {
     let Some(Body::PolicyActivated(policy)) = view.policy_event().map(|event| &event.body) else {
         return BTreeSet::new();
     };
@@ -182,7 +182,7 @@ fn expected_properties(view: &View) -> BTreeSet<(String, String)> {
 }
 
 /// Every canonical entity and property that has been asserted in this lens so far.
-fn properties(view: &View, lens: Lens) -> BTreeSet<(String, String)> {
+pub(crate) fn properties(view: &View, lens: Lens) -> BTreeSet<(String, String)> {
     let events = view.world().events().iter();
     events
         .take_while(|event| event.seq <= view.at().known_at_seq)
@@ -197,6 +197,17 @@ fn properties(view: &View, lens: Lens) -> BTreeSet<(String, String)> {
             Claim::Relation { .. } => None,
         })
         .collect()
+}
+
+/// The current properties of each canonical entity, including the gaps a policy expects to be filled.
+pub fn current_properties(view: &View) -> BTreeMap<String, Vec<String>> {
+    let mut subjects = properties(view, Lens::Current);
+    subjects.extend(expected_properties(view));
+    let mut by_entity: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (entity_id, property) in subjects {
+        by_entity.entry(entity_id).or_default().push(property);
+    }
+    by_entity
 }
 
 fn evidence(answer: &Answer) -> Vec<Evidence> {
@@ -302,16 +313,23 @@ fn relations_missing_from(base: &View, other: &View, lens: Lens) -> Vec<Relation
     let edges = other.edges(lens).into_iter();
     edges
         .filter(|(key, _)| !known.contains_key(key))
-        .map(
-            |((subject_id, predicate, object_id), events)| RelationChange {
-                subject_id: subject_id.to_owned(),
-                subject_name: other.name(subject_id).map(str::to_owned),
-                predicate: predicate.to_owned(),
-                object_id: object_id.to_owned(),
-                object_name: other.name(object_id).map(str::to_owned),
-                lens,
-                evidence: events.into_iter().map(Evidence::of).collect(),
-            },
-        )
+        .map(|(key, events)| relation_record(other, lens, key, &events))
         .collect()
+}
+
+pub(crate) fn relation_record(
+    view: &View,
+    lens: Lens,
+    (subject_id, predicate, object_id): EdgeKey,
+    events: &[&Event],
+) -> RelationChange {
+    RelationChange {
+        subject_id: subject_id.to_owned(),
+        subject_name: view.name(subject_id).map(str::to_owned),
+        predicate: predicate.to_owned(),
+        object_id: object_id.to_owned(),
+        object_name: view.name(object_id).map(str::to_owned),
+        lens,
+        evidence: events.iter().copied().map(Evidence::of).collect(),
+    }
 }

@@ -2,6 +2,9 @@
 
 mod common;
 
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use common::{demo, json, refusal, text};
@@ -204,4 +207,46 @@ fn a_missing_world_is_not_created_by_reading() {
     let dir = tempfile::tempdir().unwrap();
     assert!(refusal(dir.path(), &["radar"]).contains("no world"));
     assert!(!dir.path().join(".ekifo").exists());
+}
+
+#[test]
+fn serve_prints_a_working_address_and_answers_until_stopped() {
+    let dir = demo();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ekifo"))
+        .current_dir(dir.path())
+        .arg("serve")
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let url = lines
+        .by_ref()
+        .map(|line| line.unwrap().trim().to_owned())
+        .find(|line| line.starts_with("http://127.0.0.1:"))
+        .unwrap();
+    let (origin, token) = url.split_once("/#token=").unwrap();
+    let host = origin.strip_prefix("http://").unwrap();
+    let mut stream = TcpStream::connect(host).unwrap();
+    let request = format!(
+        "GET /api/status HTTP/1.1\r\nHost: {host}\r\nAuthorization: Bearer {token}\r\n\r\n"
+    );
+    stream.write_all(request.as_bytes()).unwrap();
+    let mut reply = String::new();
+    stream.read_to_string(&mut reply).unwrap();
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert!(reply.starts_with("HTTP/1.1 200"), "{reply}");
+    assert!(
+        reply.ends_with(r#"{"head":45,"world":"mini-lab"}"#),
+        "{reply}"
+    );
+}
+
+#[test]
+fn serve_takes_no_address_and_needs_a_world() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(refusal(dir.path(), &["serve"]).contains("no world"));
+    for option in ["--host", "--port", "--bind"] {
+        assert!(refusal(dir.path(), &["serve", option, "1"]).contains("unexpected argument"));
+    }
 }

@@ -1,0 +1,453 @@
+/* Neutral grays only. Meaning is carried by shape, line style and words, never by color. */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fafafa, #171717);
+  --surface: light-dark(#ffffff, #222222);
+  --ink: light-dark(#171717, #f0f0f0);
+  --quiet: light-dark(#575757, #b0b0b0);
+  --line: light-dark(#c8c8c8, #4a4a4a);
+  --strong: light-dark(#404040, #cccccc);
+  --touch: 44px;
+  --gap: 1rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+h1, h2, h3, h4, h5, p, ul {
+  margin: 0;
+}
+
+h1, h2 {
+  font-size: 1.25rem;
+}
+
+h3, h4, h5 {
+  font-size: 1rem;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+code {
+  display: block;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+bdi, td, p {
+  overflow-wrap: anywhere;
+}
+
+.quiet {
+  color: var(--quiet);
+}
+
+/* Controls are large enough for a finger and look the same with or without a pointer over them. */
+button, summary {
+  min-height: var(--touch);
+}
+
+button {
+  justify-self: start;
+  min-width: var(--touch);
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button[aria-pressed="true"], button[aria-current="page"] {
+  background: var(--ink);
+  color: var(--paper);
+  text-decoration: underline;
+}
+
+button:disabled {
+  border-style: dashed;
+  color: var(--quiet);
+  cursor: default;
+}
+
+button.entity {
+  border-color: var(--line);
+  font-weight: 600;
+}
+
+summary {
+  display: list-item;
+  padding-block: 0.625rem;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.top, .top nav, .controls, .choice, .pager, .marks, .relation, .change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.top {
+  gap: var(--gap);
+  padding: 0.75rem var(--gap);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.top h1 {
+  flex: 1 1 10rem;
+}
+
+#world-name {
+  font-weight: 400;
+}
+
+.tag {
+  width: fit-content;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+#connection {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap);
+  padding: 0.5rem var(--gap);
+  border-block: 4px double var(--ink);
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.outdated, .problem {
+  padding: 0.5rem 0.75rem;
+  border: 2px dashed var(--ink);
+  font-weight: 600;
+}
+
+[data-outdated] > :last-child {
+  opacity: 0.75;
+}
+
+.columns {
+  display: flex;
+  align-items: flex-start;
+}
+
+main {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: var(--gap);
+}
+
+main > div > div, main > div > div > div, #inspector-content > div, section, .card, .property {
+  display: grid;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+main > div > div > *, #inspector-content > div > * {
+  min-width: 0;
+}
+
+main header {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.controls {
+  gap: var(--gap);
+}
+
+#inspector {
+  position: sticky;
+  top: 0;
+  flex: 0 0 min(26rem, 45vw);
+  max-height: 100dvh;
+  padding: var(--gap);
+  overflow: auto;
+  border-inline-start: 1px solid var(--strong);
+  background: var(--surface);
+}
+
+#inspector-close {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  float: inline-end;
+}
+
+/* Stays in sight beside the close button, because on a small screen the drawer covers the banner. */
+#inspector .outdated {
+  position: sticky;
+  top: 0;
+  margin-inline-end: 6rem;
+  background: var(--surface);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  gap: var(--gap);
+}
+
+.card, .rows > li {
+  align-content: start;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.rows {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.signals, .evidence {
+  padding-inline-start: 1.25rem;
+  list-style: square;
+}
+
+.cut {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 4px dashed var(--strong);
+}
+
+main .scroll {
+  display: block;
+  overflow: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th, td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.sides {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: var(--gap);
+}
+
+main .scrubber {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.scrubber label {
+  min-width: 4rem;
+}
+
+.scrubber input {
+  flex: 1 1 10rem;
+  height: var(--touch);
+  accent-color: var(--strong);
+}
+
+.scrubber output {
+  min-width: 5rem;
+}
+
+/* How a claim is known: the line beside it, a shape and a word. */
+.resolution, .rows > .assertion {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 4px none var(--strong);
+}
+
+.resolution.line-observed, .assertion.line-observed {
+  border-inline-start-style: solid;
+}
+
+.resolution.line-reported, .assertion.line-reported {
+  border-inline-start-style: double;
+}
+
+.resolution.line-inferred, .assertion.line-inferred {
+  border-inline-start-style: dashed;
+}
+
+.resolution.line-predicted, .resolution.line-intended, .resolution.line-simulated,
+.assertion.line-predicted, .assertion.line-intended, .assertion.line-simulated {
+  border-inline-start-style: dotted;
+}
+
+/* The value: plain, split, dashed or struck out, always with its word. */
+.value {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.value-Conflict {
+  padding: 0.5rem;
+  border: 4px double var(--strong);
+}
+
+.value-Conflict ul {
+  font-size: 1rem;
+}
+
+.value-Unknown {
+  width: fit-content;
+  padding: 0 0.5rem;
+  border: 2px dashed var(--strong);
+}
+
+.value-Redacted {
+  width: fit-content;
+  padding: 0 0.5rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.marks {
+  gap: 0.25rem 0.875rem;
+  font-size: 0.875rem;
+}
+
+.mark {
+  display: inline-flex;
+  vertical-align: bottom;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.icon .solid, .kind-observed, .kind-reported, .kind-inferred {
+  fill: currentColor;
+}
+
+.kind-simulated {
+  stroke-dasharray: 2 1.5;
+}
+
+.legend > div {
+  margin-bottom: 0.75rem;
+}
+
+.graph {
+  display: block;
+  font-size: 13px;
+}
+
+.graph text {
+  fill: var(--ink);
+}
+
+.graph text.quiet {
+  fill: var(--quiet);
+}
+
+.edge path {
+  fill: none;
+  stroke: var(--strong);
+  stroke-width: 1.5;
+}
+
+.edge text {
+  stroke: var(--paper);
+  stroke-width: 4;
+  paint-order: stroke;
+}
+
+.edge.line-observed path {
+  stroke-width: 3;
+}
+
+.edge.line-inferred path {
+  stroke-dasharray: 8 4;
+}
+
+.edge.line-predicted path {
+  stroke-dasharray: 2 4;
+}
+
+.edge.line-intended path {
+  stroke-dasharray: 10 4 2 4;
+}
+
+.edge.line-simulated path {
+  stroke-dasharray: 2 8;
+}
+
+#arrow path {
+  fill: var(--strong);
+}
+
+.node {
+  cursor: pointer;
+}
+
+.node rect {
+  fill: var(--surface);
+  stroke: var(--strong);
+}
+
+.node.start rect {
+  stroke-width: 3;
+}
+
+@media (max-width: 50rem) {
+  #inspector {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    max-height: none;
+    border: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .scrubber input {
+    flex-basis: 100%;
+    order: 1;
+  }
+}

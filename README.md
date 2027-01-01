@@ -9,6 +9,7 @@ You need a Rust toolchain, 1.89 or newer. SQLite is built in.
 cargo run -p ekifo-cli -- init --demo   # a synthetic lab in .ekifo/world.db
 cargo run -p ekifo-cli -- radar         # gaps, conflicts, stale values, unreachable sources
 cargo run -p ekifo-cli -- diff          # what the journal changed, with its evidence
+cargo run -p ekifo-cli -- serve         # the same in a browser, read only
 ```
 
 | Command | What it does |
@@ -16,6 +17,7 @@ cargo run -p ekifo-cli -- diff          # what the journal changed, with its evi
 | `init` | Creates a world. `--demo` fills it with synthetic data |
 | `world` | Lists entities. `--entity <id> --depth <n>` explores around one |
 | `radar` | Lists what needs attention |
+| `serve` | Opens the world in a browser on this machine |
 | `diff` | Compares two journal positions |
 | `replay` | Replays the journal, checks every digest and repairs projections that differ |
 | `export`, `import` | Moves a journal in a bundle that is byte-for-byte repeatable. `import` is also called `restore` |
@@ -26,6 +28,18 @@ Every command takes `--db <file>` and `--json`. Queries are about the present un
 `--valid-at`, `--known-at` and `--evaluated-at` together
 ([ADR-003](docs/decisions/ADR-003-bitemporal-time-and-known-at.md)). The present is never earlier than
 the last event, because the demo journal is dated in 2030.
+
+### In the browser
+
+`serve` prints an address to open. It listens on `127.0.0.1` only, on a port that changes every time, and
+the address carries a token that changes too. Nothing can be written through it. See
+[SECURITY.md](SECURITY.md) for what that does and does not protect.
+
+- **Bridge Radar** lists what needs attention now.
+- **World** shows entities as a graph, a list or a grid.
+- **Chronicle** compares two journal positions. The instants stay fixed while you move the positions.
+
+Press any entity to open the Inspector Drawer, which shows its assertions and their provenance.
 
 ### Scoped export
 
@@ -71,6 +85,7 @@ the mappers for task snapshots and run manifests.
 | --- | --- |
 | `ekifo-core` | Vocabulary, events, reducer, resolver and traversal. No database, clock or I/O |
 | `ekifo-store` | The append-only SQLite journal, projections, graph rules, redaction and bundles |
+| `ekifo-server` | The read-only localhost server, with the web UI from `web/` compiled in |
 | `ekifo-cli` | The `ekifo` command, including the drop folder harvester |
 | `ekifo-adapters` | `ekifo-map`, which maps snapshots of other tools to ingest batches. The engine does not depend on it |
 

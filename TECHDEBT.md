@@ -7,3 +7,5 @@
 | A scoped copy cannot be scoped again | Its manifest would have to combine two scopes and their counts | 2026-12-31 | crates/ekifo-store/src/lib.rs (`export_scoped`) |
 | macOS `fsync` does not flush the drive cache, `PRAGMA fullfsync` would | ADR-004 fixes the settings. Needs a new record | 2026-12-31 | crates/ekifo-store/src/lib.rs (`configure`) |
 | Which complete batches were applied is kept beside the journal, not in it. A restored bundle forgets it, so sending an old complete batch to the copy again can retract newer records unless it lists an outdated revision | The v0 journal has no event type for a batch. Needs a new record | 2026-12-31 | crates/ekifo-store/src/ingest.rs (`CREATE_LEDGER`) |
+| The server answers from one store behind a lock, and Radar and World are computed for the whole world before a page is cut | One person uses it at a time. Cache by journal position once worlds are large | 2027-01-01 | crates/ekifo-server/src/api.rs (`answer`) |
+| The web UI cannot search or filter entities | Not asked for. Needs a query parameter on the world endpoint | 2027-01-01 | crates/ekifo-server/src/api.rs (`world_page`) |

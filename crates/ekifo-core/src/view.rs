@@ -116,6 +116,8 @@ pub struct Edge {
     pub subject_id: String,
     pub predicate: String,
     pub object_id: String,
+    /// The strongest kind among the assertions.
+    pub epistemic_kind: EpistemicKind,
     pub assertion_ids: Vec<String>,
 }
 
@@ -180,6 +182,13 @@ impl<'w> View<'w> {
     pub fn knows(&self, entity_id: &str) -> bool {
         let entity = self.world.entities().get(entity_id);
         entity.is_some_and(|e| self.world.events()[e.event].seq <= self.at.known_at_seq)
+    }
+
+    /// Known entities as `(id, kind)`, without the IDs that an alias has joined to another.
+    pub fn entities(&self) -> impl Iterator<Item = (&'w str, &'w str)> {
+        let all = self.world.entities().iter();
+        all.map(|(id, entity)| (id.as_str(), entity.kind.as_str()))
+            .filter(|(id, _)| self.knows(id) && self.canonical(id) == *id)
     }
 
     pub fn name(&self, entity_id: &str) -> Option<&'w str> {
@@ -476,13 +485,15 @@ fn value_axis(found: &[Held]) -> ValueAxis {
 }
 
 fn edge(&(subject_id, predicate, object_id): &EdgeKey, events: &[&Event]) -> Edge {
-    let ids = events.iter().filter_map(|event| event.assertion());
-    let mut assertion_ids: Vec<_> = ids.map(|a| a.assertion_id.clone()).collect();
+    let assertions = || events.iter().filter_map(|event| event.assertion());
+    let mut assertion_ids: Vec<_> = assertions().map(|a| a.assertion_id.clone()).collect();
+    let strongest = assertions().map(|a| a.epistemic_kind).min();
     assertion_ids.sort();
     Edge {
         subject_id: subject_id.to_owned(),
         predicate: predicate.to_owned(),
         object_id: object_id.to_owned(),
+        epistemic_kind: strongest.expect("an edge has at least one assertion"),
         assertion_ids,
     }
 }

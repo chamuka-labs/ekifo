@@ -46,6 +46,8 @@ pub enum Command {
         #[command(flatten)]
         at: Coordinates,
     },
+    /// Open the world in a browser on this machine. Nothing can be changed through it.
+    Serve,
     /// Show what changed between two journal positions. By default, everything since the start.
     Diff {
         #[command(flatten)]

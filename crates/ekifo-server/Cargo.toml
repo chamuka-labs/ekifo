@@ -1,0 +1,23 @@
+[package]
+name = "ekifo-server"
+description = "Read-only localhost server and web UI for Ekifo worlds."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ekifo-core.workspace = true
+ekifo-store.workspace = true
+getrandom.workspace = true
+httparse.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

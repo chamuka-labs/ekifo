@@ -1,0 +1,101 @@
+import { button, h } from "./dom.js";
+import { instant, words } from "./format.js";
+import { coordinatesLine, entityButton, evidenceItem, evidenceList, relationItem, section } from "./parts.js";
+import { resolutionView } from "./provenance.js";
+const TITLES = { from: "After", to: "Up to" };
+export class Chronicle {
+    panel;
+    inspect;
+    shown = null;
+    scrubbers = { from: scrubber("from"), to: scrubber("to") };
+    results = h("div");
+    constructor(panel, inspect) {
+        this.panel = panel;
+        this.inspect = inspect;
+        for (const end of ["from", "to"]) {
+            this.scrubbers[end].input.addEventListener("input", () => this.moved(end));
+        }
+    }
+    load = async () => {
+        if (this.shown === null)
+            return this.compare({});
+        const { from, to, at } = this.shown;
+        return this.compare(query(from.seq, to.seq, at));
+    };
+    async compare(params) {
+        const outcome = await this.panel.load("diff", params, (answer) => this.show(answer));
+        if (outcome === "failed")
+            this.place();
+        return outcome;
+    }
+    moved(end) {
+        if (this.shown === null)
+            return;
+        const { from, to } = this.scrubbers;
+        const other = end === "from" ? to : from;
+        const isCrossed = Number(from.input.value) > Number(to.input.value);
+        if (isCrossed)
+            other.input.value = this.scrubbers[end].input.value;
+        for (const { input, position } of [from, to])
+            position.textContent = `seq ${input.value}`;
+        void this.compare(query(Number(from.input.value), Number(to.input.value), this.shown.at));
+    }
+    step(end, by) {
+        const { input } = this.scrubbers[end];
+        input.value = String(Number(input.value) + by);
+        this.moved(end);
+    }
+    place() {
+        if (this.shown === null)
+            return;
+        for (const end of ["from", "to"]) {
+            const { input, position } = this.scrubbers[end];
+            input.max = String(this.shown.head);
+            input.value = String(this.shown[end].seq);
+            position.textContent = `seq ${this.shown[end].seq}`;
+        }
+    }
+    show(answer) {
+        const isFirst = this.shown === null;
+        this.shown = answer;
+        this.place();
+        this.showResults(answer);
+        if (!isFirst)
+            return;
+        this.panel.render(h("h2", {}, "Chronicle"), this.controls("from"), this.controls("to"), button("Everything up to now", () => void this.compare({}), { "data-key": "chronicle:now" }), this.results);
+    }
+    controls(end) {
+        const { input, position } = this.scrubbers[end];
+        const title = TITLES[end];
+        return h("div", { class: "scrubber" }, h("label", { for: input.id }, title), button("\u2212", () => this.step(end, -1), { "aria-label": `${title}: one event back` }), input, button("+", () => this.step(end, 1), { "aria-label": `${title}: one event on` }), position);
+    }
+    showResults(answer) {
+        const { at, from, to } = answer;
+        const lists = [
+            section("Entities added", answer.entities_added, (change) => h("li", {}, entityButton(change.entity_id, change.name, this.inspect, at), evidenceList([change.evidence]))),
+            section("Values changed", answer.values_changed, (change) => this.valueChange(change, at)),
+            section("Relations added", answer.relations_added, (relation) => relationItem(relation, this.inspect, at)),
+            section("Relations removed", answer.relations_removed, (relation) => relationItem(relation, this.inspect, at)),
+            section("Decisions, retractions and policies", answer.decisions, evidenceItem),
+        ].filter((list) => list !== null);
+        this.results.replaceChildren(h("p", { class: "range" }, `After ${positionText(from)}, up to ${positionText(to)}.`), coordinatesLine(at), ...(lists.length === 0 ? [h("p", {}, "Nothing changed between these positions.")] : lists));
+    }
+    valueChange(change, at) {
+        const side = (title, { resolution, evidence }) => h("div", {}, h("h4", {}, title), resolutionView(resolution), evidenceList(evidence));
+        return h("li", { class: "change", "data-property": change.property }, entityButton(change.entity_id, change.entity_name, this.inspect, at), h("span", {}, words(change.property)), change.lens === "current" ? null : h("span", { class: "tag" }, change.lens), h("div", { class: "sides" }, side("Before", change.before), side("After", change.after)));
+    }
+}
+function scrubber(end) {
+    const id = `scrub-${end}`;
+    return {
+        input: h("input", { id, type: "range", min: 0, max: 0, step: 1 }),
+        position: h("output", { for: id }),
+    };
+}
+function query(from, to, at) {
+    return { from, to, valid_at: at.valid_at_us, evaluated_at: at.evaluated_at_us };
+}
+function positionText(position) {
+    const { seq, recorded_us: recorded } = position;
+    return recorded === null ? `seq ${seq} (the start)` : `seq ${seq} (recorded ${instant(recorded)})`;
+}

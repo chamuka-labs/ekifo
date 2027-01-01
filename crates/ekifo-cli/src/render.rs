@@ -33,6 +33,14 @@ pub fn created(db: &Path, store: &Store, manifest: Option<&Manifest>) -> String 
     )
 }
 
+pub fn serving(name: &str, url: &str) -> String {
+    format!(
+        "Serving world \"{}\", read only, to browsers on this machine\n\n  {url}\n\n\
+         Anyone with this address can read the world until you stop it with Ctrl+C.\n",
+        clean(name)
+    )
+}
+
 pub fn exported(file: &Path, manifest: &Manifest) -> String {
     format!(
         "Exported {} events to {}\n{}",
@@ -119,7 +127,8 @@ pub fn replayed(replayed: &Replayed) -> String {
 }
 
 pub fn overview_json(store: &Store, view: &View) -> Value {
-    let entities: Vec<_> = entities(view)
+    let entities: Vec<_> = view
+        .entities()
         .map(|(id, kind)| json!({ "entity_id": id, "kind": kind, "name": view.name(id) }))
         .collect();
     json!({
@@ -131,7 +140,7 @@ pub fn overview_json(store: &Store, view: &View) -> Value {
 }
 
 pub fn overview(store: &Store, view: &View) -> String {
-    let entities: Vec<_> = entities(view).collect();
+    let entities: Vec<_> = view.entities().collect();
     let mut out = format!(
         "World \"{}\"\n{}\n{} entities, {} relations\n\n",
         clean(store.name()),
@@ -143,13 +152,6 @@ pub fn overview(store: &Store, view: &View) -> String {
         out += &format!("{id}  {kind:<20}  {}\n", label(view.name(id)));
     }
     out
-}
-
-/// Known entities, without the IDs that an alias has joined to another.
-fn entities<'w>(view: &View<'w>) -> impl Iterator<Item = (&'w str, &'w str)> {
-    let all = view.world().entities().iter();
-    all.map(|(id, entity)| (id.as_str(), entity.kind.as_str()))
-        .filter(|(id, _)| view.knows(id) && view.canonical(id) == *id)
 }
 
 pub fn neighborhood(at: At, found: &Neighborhood) -> String {

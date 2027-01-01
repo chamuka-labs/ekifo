@@ -14,7 +14,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use args::{Args, Command, Coordinates, DiffRange};
 use clap::Parser;
-use ekifo_core::{At, Batch, Lens, Limits, MAX_BATCH_BYTES, Refusal, World, diff, radar};
+use ekifo_core::{
+    Asked, AskedRange, At, Batch, Lens, Limits, MAX_BATCH_BYTES, Refusal, World, diff, radar,
+};
+use ekifo_server::Server;
 use ekifo_store::{Manifest, Scope, Store, parse_events};
 use serde::Serialize;
 use serde_json::json;
@@ -64,6 +67,7 @@ fn run(args: &Args) -> Outcome {
             let json = json!({ "at": at, "items": items });
             show(args, &json, || render::radar(at, &items))
         }
+        Command::Serve => serve(args),
         Command::Diff { range } => {
             let store = Store::open(db)?;
             let (before, after) = positions(store.world(), range)?;
@@ -105,6 +109,18 @@ fn show(args: &Args, json: &impl Serialize, text: impl FnOnce() -> String) -> Ou
         return Ok(serde_json::to_string_pretty(json)? + "\n");
     }
     Ok(text())
+}
+
+/// Runs until the process is stopped, so the address is printed here.
+fn serve(args: &Args) -> Outcome {
+    let store = Store::open_read_only(&args.db)?;
+    let name = store.name().to_owned();
+    let server = Server::bind(store)?;
+    let url = server.url();
+    let json = json!({ "name": name, "url": url });
+    print(&show(args, &json, || render::serving(&name, &url))?)?;
+    io::stdout().flush()?;
+    server.run()
 }
 
 fn init(args: &Args, demo: bool, name: Option<&str>) -> Outcome {
@@ -207,56 +223,22 @@ fn neighborhood(args: &Args, store: &Store, at: At, entity: &str, depth: u32) ->
 
 /// Without explicit coordinates a query is about now, with everything known.
 fn coordinates(world: &World, given: &Coordinates) -> Result<At, Box<dyn Error>> {
-    if let (Some(valid_at_us), Some(known_at_seq), Some(evaluated_at_us)) =
-        (given.valid_at, given.known_at, given.evaluated_at)
-    {
-        check_position(world, known_at_seq)?;
-        return Ok(At {
-            valid_at_us,
-            known_at_seq,
-            evaluated_at_us,
-        });
-    }
-    let now_us = present(world)?;
-    Ok(At {
-        valid_at_us: now_us,
-        known_at_seq: world.head(),
-        evaluated_at_us: now_us,
-    })
+    let asked = Asked {
+        valid_at_us: given.valid_at,
+        known_at_seq: given.known_at,
+        evaluated_at_us: given.evaluated_at,
+    };
+    Ok(world.locate(asked, clock_us()?)?)
 }
 
 fn positions(world: &World, range: &DiffRange) -> Result<(At, At), Box<dyn Error>> {
-    let to = range.to.unwrap_or(world.head());
-    let from = range.from.unwrap_or(0);
-    check_position(world, to)?;
-    if from > to {
-        return Err(format!("--from {from} is after --to {to}").into());
-    }
-    let (valid_at_us, evaluated_at_us) = match (range.valid_at, range.evaluated_at) {
-        (Some(valid), Some(evaluated)) => (valid, evaluated),
-        _ => {
-            let now_us = present(world)?;
-            (now_us, now_us)
-        }
+    let asked = AskedRange {
+        from_seq: range.from,
+        to_seq: range.to,
+        valid_at_us: range.valid_at,
+        evaluated_at_us: range.evaluated_at,
     };
-    let at = |known_at_seq| At {
-        valid_at_us,
-        known_at_seq,
-        evaluated_at_us,
-    };
-    Ok((at(from), at(to)))
-}
-
-fn check_position(world: &World, seq: i64) -> Result<(), String> {
-    if seq > world.head() {
-        return Err(format!("the journal ends at seq {}", world.head()));
-    }
-    Ok(())
-}
-
-// The demo journal is dated ahead of real clocks, so the present is never before the last event.
-fn present(world: &World) -> Result<i64, Box<dyn Error>> {
-    Ok(clock_us()?.max(world.last_ingested_us()))
+    Ok(world.locate_range(asked, clock_us()?)?)
 }
 
 fn clock_us() -> Result<i64, Box<dyn Error>> {
