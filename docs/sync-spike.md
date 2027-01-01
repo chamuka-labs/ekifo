@@ -33,8 +33,10 @@ bundles of at most 512 KiB, cut into segments of at most 64 KiB and accepted int
 2. Claims converge, because their order never uses the local `seq`
    ([ADR-004](decisions/ADR-004-journal-envelope-idempotency-and-redaction.md)).
 3. Conflict decisions and policies do not. The one with the highest local `seq` is in force, and each side
-   gives its own events a lower `seq` than those it receives. This is against the ADR-004 rule that `seq` never
-   breaks ties between peers.
+   gives its own events a lower `seq` than those it receives. The code follows
+   [ADR-002](decisions/ADR-002-assertion-epistemics-and-resolution.md), which picks the latest decision at or
+   before `known_at_seq`. That rule and the one in ADR-004, that two databases with the same events resolve
+   them the same way, cannot both hold between peers.
 4. The clock skew clamp and source health use `ingested_us`, which is the time of local acceptance. Two
    databases accept the same event at different times, so they can judge it differently.
 

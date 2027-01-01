@@ -12,6 +12,14 @@ use crate::view::{Resolution, ValueAxis, View};
 /// Most claims one spine lists before it says that it was cut off.
 const MAX_LINKS: usize = 256;
 
+/// `subject predicate object`, with the entity IDs the source used.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Relation {
+    pub subject_id: String,
+    pub predicate: String,
+    pub object_id: String,
+}
+
 /// One claim an answer rests on, directly or through a derivation.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Link {
@@ -20,7 +28,9 @@ pub struct Link {
     pub evidence: Evidence,
     pub record_key: String,
     pub record_rev: i64,
-    /// Absent when the content was redacted.
+    /// Set when the claim is a relation, which has no value.
+    pub relation: Option<Relation>,
+    /// Absent for a relation and when the content was redacted.
     pub value: Option<Value>,
     pub unit: Option<String>,
     pub redacted: bool,
@@ -94,10 +104,22 @@ fn trace<'w>(view: &View<'w>, roots: impl Iterator<Item = &'w str>) -> (Vec<Link
 
 fn link(view: &View, event: &Event, depth: u32, retracted: bool) -> Link {
     let assertion = event.assertion();
-    let unit = assertion.and_then(|a| match &a.claim {
-        Claim::Property { unit, .. } => unit.clone(),
-        Claim::Relation { .. } => None,
-    });
+    let (relation, unit) = match assertion.map(|a| &a.claim) {
+        Some(Claim::Relation {
+            subject_id,
+            predicate,
+            object_id,
+        }) => {
+            let relation = Relation {
+                subject_id: subject_id.clone(),
+                predicate: predicate.clone(),
+                object_id: object_id.clone(),
+            };
+            (Some(relation), None)
+        }
+        Some(Claim::Property { unit, .. }) => (None, unit.clone()),
+        None => (None, None),
+    };
     let content = event.content.as_ref();
     let registration = view.registration(&event.record.source_id);
     Link {
@@ -105,6 +127,7 @@ fn link(view: &View, event: &Event, depth: u32, retracted: bool) -> Link {
         evidence: Evidence::of(event),
         record_key: event.record.record_key.clone(),
         record_rev: event.record.record_rev,
+        relation,
         value: content.and_then(|content| content.get("value")).cloned(),
         unit,
         redacted: content.is_none(),

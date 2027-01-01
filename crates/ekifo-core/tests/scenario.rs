@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use ekifo_core::{
     Anchors, Assumption, At, Cause, EnergyLoad, EpistemicKind, Event, Finding, Lens, Outcome,
-    Rejection, Scenario, ScenarioSpec, ValueAxis, World, compare, spine,
+    Rejection, Scenario, ScenarioSpec, ValueAxis, World, canonical, compare, spine,
 };
 use serde_json::{Value, json};
 
@@ -168,7 +168,7 @@ fn a_scenario_that_cannot_be_exact_or_clear_is_refused() {
     let world = replay("mini-lab");
     let run_id = run_with_power(&world);
     let power = |mw: i64| assume(&run_id, "run.mean_power", json!(mw), Some("mW"));
-    let largest = ekifo_core::canonical::MAX_SAFE_INTEGER;
+    let largest = canonical::MAX_SAFE_INTEGER;
     let overflow = ["arithmetic_overflow"];
     assert_eq!(
         codes(run(&world, &[power(largest)], &[load(&run_id, 2)])),
@@ -383,22 +383,68 @@ fn a_spine_says_when_an_input_was_retracted() {
         shorter.apply(event.clone()).unwrap();
     }
     world = shorter;
-    let mut json = derived.to_json();
-    json["seq"] = (derived.seq + 1).into();
-    json["origin_seq"] = (derived.origin_seq + 1).into();
-    json["event_id"] = SCENARIO_ID.into();
-    json["event_type"] = "assertion.retracted".into();
-    json["record_key"] = "retraction/input".into();
-    let structure = json!({ "target_assertion_id": input });
-    let content = json!({ "reason": "Synthetic." });
-    json["content_hash"] = ekifo_core::canonical::content_hash(&structure, &content).into();
-    json["payload"] = json!({ "structure": structure, "content": content });
-    world.apply(Event::from_json(json).unwrap()).unwrap();
+    let target = json!({ "target_assertion_id": input });
+    let reason = json!({ "reason": "Synthetic." });
+    append(&mut world, "assertion.retracted", target, reason);
     let after = At {
         known_at_seq: world.head(),
         ..at
     };
     assert_eq!(retracted(&world, after), Some(true));
+}
+
+/// Adds an event of the fixture's own writer.
+fn append(world: &mut World, event_type: &str, structure: Value, content: Value) {
+    let mut json = world.events().last().unwrap().to_json();
+    let next = world.head() + 1;
+    json["seq"] = next.into();
+    json["origin_seq"] = (json["origin_seq"].as_i64().unwrap() + 1).into();
+    json["event_id"] = format!("01ba60d3-3800-7000-8000-{next:012}").into();
+    json["event_type"] = event_type.into();
+    json["record_key"] = format!("test/{next}").into();
+    json["record_rev"] = 1.into();
+    json["content_hash"] = canonical::content_hash(&structure, &content).into();
+    json["payload"] = json!({ "structure": structure, "content": content });
+    world.apply(Event::from_json(json).unwrap()).unwrap();
+}
+
+#[test]
+fn a_relation_can_be_an_input_and_is_named_in_the_spine() {
+    let mut world = replay("mini-lab");
+    let mut events = world.events().iter();
+    let relation = events.find(|e| e.event_type == "relation.added").unwrap();
+    let relation = relation.structure.clone();
+    let room = relation["subject_id"].as_str().unwrap();
+    let inferred = json!({
+        "assertion_id": "as:test-occupied",
+        "entity_id": room,
+        "property": "room.in_use",
+        "unit": null,
+        "epistemic_kind": "inferred",
+        "quality": "unrated",
+        "valid_from_us": world.last_ingested_us(),
+        "derivation_inputs": [relation["assertion_id"]],
+        "derivation_rule": "test.v1",
+    });
+    append(
+        &mut world,
+        "component.set",
+        inferred,
+        json!({ "value": true }),
+    );
+    let found = spine(
+        &world.view(end_of(&world)),
+        room,
+        "room.in_use",
+        Lens::Current,
+    );
+    let input = &found.claims[1];
+    let named = input.relation.as_ref().unwrap();
+    assert_eq!(json!(named.subject_id), relation["subject_id"]);
+    assert_eq!(json!(named.predicate), relation["predicate"]);
+    assert_eq!(json!(named.object_id), relation["object_id"]);
+    assert!(!input.redacted);
+    assert!(found.claims[0].relation.is_none());
 }
 
 #[test]
