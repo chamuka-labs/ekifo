@@ -33,4 +33,7 @@ rewrite an accepted record's meaning.
 
 ## Verify
 
-Run the `run` block of `.github/workflows/hygiene.yml` from the repository root.
+Run the `run` block of the `hygiene` job in `.github/workflows/hygiene.yml` from the
+repository root, then `bash scripts/personal-data-scan.sh`. In a fresh clone run
+`scripts/install-hooks.sh`, and never use `--no-verify`. Make up every figure and
+name in test data.

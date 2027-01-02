@@ -101,3 +101,28 @@ jobs:
             exit 1
           fi
           echo "hygiene: ok"
+
+  personal-data:
+    name: Personal data
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Every tracked file
+        run: bash scripts/personal-data-scan.sh
+      - name: Every commit
+        run: bash scripts/personal-data-scan.sh --history
+      - name: The pull request's title, description and branch name
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          printf '%s\n' "$TITLE" "$BODY" "$BRANCH" > "$RUNNER_TEMP/pr-text"
+          bash scripts/personal-data-scan.sh --text "$RUNNER_TEMP/pr-text"
+      - name: The guard stops what it should
+        run: bash scripts/personal-data-test.sh
