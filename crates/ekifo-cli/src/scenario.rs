@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use ekifo_core::{Outcome as Result, ScenarioSpec};
+use ekifo_core::{Outcome as Result, Refusal, ScenarioSpec, guard::looks_secret};
 use ekifo_store::{Baseline, SavedScenario, ScenarioWriter};
 use serde_json::json;
 
@@ -27,7 +27,12 @@ pub fn run(args: &Args, action: &ScenarioAction) -> Outcome {
 }
 
 fn create(args: &Args, baseline: &Baseline, file: &Path, at: &Coordinates) -> Outcome {
-    let spec: ScenarioSpec = serde_json::from_str(&read_input(file)?)
+    let text = read_input(file)?;
+    // Before parsing, because the parser's message can quote a value.
+    if looks_secret(&text) {
+        return Err(ekifo_store::Error::from(Refusal::whole("secret_pattern")).into());
+    }
+    let spec: ScenarioSpec = serde_json::from_str(&text)
         .map_err(|error| format!("the scenario cannot be read: {error}"))?;
     let world = baseline.world();
     let at = coordinates(world, at)?;

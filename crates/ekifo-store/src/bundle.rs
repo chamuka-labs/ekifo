@@ -3,7 +3,8 @@
 //! The same journal and scope always give the same bytes. The database's own writer identity stays out
 //! of the bundle, because a restored copy is a new writer and must not continue the old one's sequence.
 
-use ekifo_core::{Event, VOCABULARY_VERSION, World, canonical};
+use ekifo_core::guard::{holds_secret, looks_secret};
+use ekifo_core::{Event, Refusal, VOCABULARY_VERSION, World, canonical};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -104,6 +105,8 @@ pub fn write(world_name: &str, events: &[&Event], omitted: Omitted) -> String {
 }
 
 pub fn read(text: &str) -> Result<Bundle> {
+    // Before anything parses a line, because a parser's message can quote it.
+    refuse_secrets(text)?;
     let manifest = Manifest::of(text)?;
     let lines = text.split_once('\n').map_or("", |(_, lines)| lines);
     if canonical::sha256(lines.as_bytes()) != manifest.journal_hash {
@@ -121,6 +124,21 @@ pub fn read(text: &str) -> Result<Bundle> {
         events,
         omitted: manifest.omitted,
     })
+}
+
+/// Refuses text with something shaped like a credential, and says only where it is (GEN-12).
+fn refuse_secrets(text: &str) -> Result<()> {
+    let holds = |line: &str| {
+        looks_secret(line)
+            || serde_json::from_str(line).is_ok_and(|json: Value| holds_secret(&json))
+    };
+    match text.lines().position(holds) {
+        Some(index) => Err(Error::Refused(Refusal {
+            line: Some(index + 1),
+            codes: vec!["secret_pattern"],
+        })),
+        None => Ok(()),
+    }
 }
 
 /// Reads journal events, one JSON object per line.
