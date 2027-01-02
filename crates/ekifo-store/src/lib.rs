@@ -15,7 +15,10 @@ use std::fs::{self, OpenOptions};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use ekifo_core::{Draft, Event, Placement, RecordId, VOCABULARY_VERSION, World, record_conflict};
+use ekifo_core::guard::looks_secret;
+use ekifo_core::{
+    Draft, Event, Placement, RecordId, Refusal, VOCABULARY_VERSION, World, record_conflict,
+};
 use rusqlite::{Connection, OpenFlags, Transaction, TransactionBehavior};
 use serde_json::json;
 use uuid::Uuid;
@@ -88,6 +91,9 @@ impl Store {
     }
 
     fn create_from(path: &Path, bundle: Bundle) -> Result<Self> {
+        if looks_secret(&bundle.world_name) {
+            return Err(Error::Refused(Refusal::whole("secret_pattern")));
+        }
         World::check_redactions(&bundle.events)?;
         OpenOptions::new().write(true).create_new(true).open(path)?;
         Self::fill(path, bundle).inspect_err(|_| remove_database(path))

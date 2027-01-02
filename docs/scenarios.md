@@ -60,7 +60,8 @@ results themselves are not recorded. They are worked out again each time, so red
 copy of it in the scenario. The rerun then reports the gap and says that the result differs. As with a
 `content_hash` in the journal, the digest that remains can confirm a guess at a simple value.
 
-Values you write under `assume` are recorded and cannot be redacted. Do not put secrets there.
+Values you write under `assume` are recorded and cannot be redacted. A scenario that looks like it
+holds a credential is refused, but the check knows common shapes only. Do not put secrets there.
 
 Scenarios stay in the world database. `export` does not include them.
 

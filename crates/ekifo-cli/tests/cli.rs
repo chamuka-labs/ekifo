@@ -317,3 +317,53 @@ fn evidence_and_compare_cite_both_sides_of_a_dispute() {
     assert!(refusal(dir, &["compare", "--lens", "current"]).contains("with itself"));
     assert!(refusal(dir, &["evidence", "nobody", "node.state"]).contains("not known"));
 }
+
+// Assembled at run time, so that no file in the repository looks like it holds a credential.
+fn fake_credential() -> String {
+    format!("DB_PASSWORD={}", "correct-horse")
+}
+
+#[test]
+fn a_credential_is_not_taken_in_as_a_world_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let secret = fake_credential();
+    let said = refusal(dir.path(), &["init", "--name", &secret]);
+    assert!(said.contains("secret_pattern"), "{said}");
+    assert!(!said.contains("correct-horse"), "{said}");
+    assert!(!dir.path().join(".ekifo/world.db").exists());
+}
+
+#[test]
+fn a_bundle_with_a_credential_is_refused_without_repeating_it() {
+    let dir = demo();
+    let dir = dir.path();
+    let bundle = text(dir, &["export", "-"]);
+    let (manifest, events) = bundle.split_once('\n').unwrap();
+    // The digests no longer fit either, but the credential has to be what is reported.
+    let tainted = format!("{manifest}\n{}\n{events}", fake_credential());
+    std::fs::write(dir.join("tainted.ndjson"), tainted).unwrap();
+    let args = ["--db", "restored.db", "import", "tainted.ndjson"];
+    let said = refusal(dir, &args);
+    assert!(said.contains("line 2: secret_pattern"), "{said}");
+    assert!(!said.contains("correct-horse"), "{said}");
+    assert!(!dir.join("restored.db").exists());
+}
+
+#[test]
+fn a_scenario_that_assumes_a_credential_is_not_recorded() {
+    let dir = demo();
+    let dir = dir.path();
+    let named_by_property = serde_json::json!({
+        "name": "what if",
+        "assume": [{ "entity_id": NODE, "property": "node.password", "value": "x1", "unit": null }],
+    });
+    let named_by_text = serde_json::json!({ "name": fake_credential() });
+    for spec in [named_by_property, named_by_text] {
+        std::fs::write(dir.join("spec.json"), spec.to_string()).unwrap();
+        let said = refusal(dir, &["scenario", "create", "spec.json"]);
+        assert!(said.contains("secret_pattern"), "{said}");
+        assert!(!said.contains("correct-horse"), "{said}");
+    }
+    let listed = json(dir, &["scenario", "list"]);
+    assert_eq!(listed["scenarios"].as_array().unwrap().len(), 0);
+}

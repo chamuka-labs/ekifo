@@ -71,8 +71,9 @@ quarantined files is up to you.
 | `batch_mismatch`, `source_mismatch` | Records disagree about their batch or source |
 | Others | The record breaks the contract, for example `schema_violation`, `content_hash_mismatch` or `unknown_entity` |
 
-The secret check also covers `ekifo ingest`. It knows common shapes only, so do
-not rely on it.
+The secret check also covers `ekifo ingest`, `ekifo import`, the name given to
+`ekifo init` and `ekifo scenario create`. It knows common shapes only, so do not
+rely on it.
 
 ## Mappers
 

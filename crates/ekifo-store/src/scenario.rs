@@ -6,13 +6,14 @@
 use std::path::Path;
 
 use ekifo_core::{
-    Anchors, At, Outcome, Rejection, Scenario, ScenarioSpec, World,
+    Anchors, At, Outcome, Refusal, Rejection, Scenario, ScenarioSpec, World,
     canonical::{normalize, sha256, to_canonical},
+    guard::holds_secret,
 };
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::{Connection, Row, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::error::{Error, Result};
@@ -121,6 +122,10 @@ impl ScenarioWriter {
         at: At,
         now_us: i64,
     ) -> Result<(SavedScenario, Outcome)> {
+        // A scenario cannot be redacted, so a credential must not get in (GEN-12).
+        if holds_credential(&spec) {
+            return Err(Error::Refused(Refusal::whole("secret_pattern")));
+        }
         let scenario = Scenario {
             scenario_id: Uuid::now_v7().to_string(),
             anchors: Anchors::pin(baseline.world(), at)?,
@@ -153,6 +158,18 @@ impl ScenarioWriter {
         )?;
         Ok(())
     }
+}
+
+fn holds_credential(spec: &ScenarioSpec) -> bool {
+    let whole = serde_json::to_value(spec).expect("a spec is plain JSON");
+    // Shaped like an ingest payload, so that a property named like a credential is caught.
+    let mut claims = spec.assume.iter().map(|assumed| {
+        json!({
+            "structure": { "property": assumed.property },
+            "content": { "value": assumed.value },
+        })
+    });
+    holds_secret(&whole) || claims.any(|claim| holds_secret(&claim))
 }
 
 /// Reading is free. Anything else is refused unless it adds a row to the stream.
