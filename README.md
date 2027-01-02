@@ -90,6 +90,18 @@ Ekifo knows a secret only by its redaction, so redact before you share a bundle.
 manifest and refuses a bundle that does not match it. The restored world remembers what it lacks and
 repeats it when you export it again.
 
+## More than one device
+
+A world has one writer. Other devices hold copies of its journal to read, and send what they saw back
+to the writer as batches. Journals are never merged
+([ADR-009](docs/decisions/ADR-009-one-writer-per-world.md)).
+
+```
+ekifo export world.ndjson                                        # on the writer
+ekifo --db new.db import world.ndjson --continues held.db        # on a device that holds a copy
+ekifo ingest --source src:probe readings.ndjson                  # on the writer
+```
+
 ## Bring in data
 
 ```

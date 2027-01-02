@@ -167,7 +167,7 @@ fn run(args: &Args) -> Outcome {
             };
             export(args, file, &scope)
         }
-        Command::Import { file } => import(args, file),
+        Command::Import { file, continues } => import(args, file, continues.as_deref()),
         Command::Ingest { source, file } => ingest(args, source, file),
         Command::Harvest { dir } => {
             let mut store = Store::open(db)?;
@@ -211,8 +211,11 @@ fn init(args: &Args, demo: bool, name: Option<&str>) -> Outcome {
     )
 }
 
-fn import(args: &Args, file: &Path) -> Outcome {
+fn import(args: &Args, file: &Path, continues: Option<&Path>) -> Outcome {
     let bundle = read_input(file)?;
+    if let Some(held) = continues {
+        Store::open_read_only(held)?.continued_by(&bundle)?;
+    }
     create_parent(&args.db)?;
     let store = Store::import(&args.db, &bundle);
     created(

@@ -47,6 +47,14 @@ is then a missing record, which is retracted first.
 A retracted record stays retracted when the same revision is listed again. The
 result counts these as `still_retracted`. A new revision brings the record back.
 
+## From another device
+
+A device that is not the writer of a world sends it batches, never journal events
+([ADR-009](decisions/ADR-009-one-writer-per-world.md)). Sending a batch again is safe. Whatever
+carries the batches has to send the complete batches of one source in the order they were made: an
+older one that arrives late can retract records it does not list. Where it cannot keep the order, send
+partial batches.
+
 ## Drop folder
 
 `ekifo harvest <dir>` ingests every `*.ndjson` file in a folder, in name order.
