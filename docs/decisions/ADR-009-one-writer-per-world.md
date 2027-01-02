@@ -1,6 +1,6 @@
 # ADR-009: One writer per world, and what peers exchange
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 
