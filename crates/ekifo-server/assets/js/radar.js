@@ -8,6 +8,7 @@ const SIGNAL_WORDS = {
     conflict: "Conflict: sources disagree",
     stale: "Stale: the value is older than its limit",
     unreachable: "Unreachable: the source has gone quiet",
+    input_changed: "Input changed: something this was worked out from no longer stands",
 };
 export class Radar {
     panel;

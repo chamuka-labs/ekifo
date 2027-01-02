@@ -65,7 +65,7 @@ export interface Answer {
   at: At;
 }
 
-export type Signal = "gap" | "conflict" | "stale" | "unreachable";
+export type Signal = "gap" | "conflict" | "stale" | "unreachable" | "input_changed";
 
 export interface RadarItem {
   entity_id: string;

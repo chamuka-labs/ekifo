@@ -212,6 +212,7 @@ fn signal(signal: Signal) -> &'static str {
         Signal::Conflict => "CONFLICT",
         Signal::Stale => "STALE",
         Signal::Unreachable => "UNREACHABLE",
+        Signal::InputChanged => "INPUT CHANGED",
     }
 }
 
@@ -273,6 +274,10 @@ pub fn spine(at: At, spine: &Spine) -> String {
         axes(&spine.resolution),
     );
     out += &claims(&spine.claims);
+    if !spine.withdrawn.is_empty() {
+        out += "    withdrawn, so not counted\n";
+        out += &claims(&spine.withdrawn);
+    }
     if let Some(decision) = &spine.decided_by {
         out += "    decided by\n";
         out += &evidence(std::slice::from_ref(decision));
@@ -303,8 +308,17 @@ fn claim(link: &Link) -> String {
     let kind = kind.map_or("", EpistemicKind::as_str);
     let parts = [kind, &claimed, redacted].into_iter();
     let parts: Vec<&str> = parts.filter(|part| !part.is_empty()).collect();
+    let dated = link.evidence.valid_from_us;
+    let dated = dated
+        .map(|us| format!(", dated {}", time(us)))
+        .unwrap_or_default();
+    let changed = if link.input_changed {
+        ", an input has changed"
+    } else {
+        ""
+    };
     format!(
-        "{indent}    {}{rule}{retracted}\n{indent}{}",
+        "{indent}    {}{rule}{dated}{retracted}{changed}\n{indent}{}",
         parts.join(" "),
         evidence(std::slice::from_ref(&link.evidence))
     )
@@ -572,14 +586,20 @@ mod tests {
             unit: None,
             redacted: false,
             retracted: false,
+            input_changed: false,
             derivation_rule: None,
             derivation_inputs: Vec::new(),
             source: None,
         };
-        assert!(claim(&link).contains("reported room contains probe\n"));
+        assert!(
+            claim(&link).contains("reported room contains probe, dated 1970-01-01T00:00:00Z\n")
+        );
         link.redacted = true;
-        assert!(claim(&link).contains("reported room contains probe redacted\n"));
+        assert!(
+            claim(&link)
+                .contains("reported room contains probe redacted, dated 1970-01-01T00:00:00Z\n")
+        );
         link.relation = None;
-        assert!(claim(&link).contains("reported redacted\n"));
+        assert!(claim(&link).contains("reported redacted, dated 1970-01-01T00:00:00Z\n"));
     }
 }

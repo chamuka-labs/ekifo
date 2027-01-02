@@ -7,7 +7,7 @@ You need a Rust toolchain, 1.89 or newer. SQLite is built in.
 
 ```
 cargo run -p ekifo-cli -- init --demo   # a synthetic lab in .ekifo/world.db
-cargo run -p ekifo-cli -- radar         # gaps, conflicts, stale values, unreachable sources
+cargo run -p ekifo-cli -- radar         # gaps, conflicts, stale values, unreachable sources, changed inputs
 cargo run -p ekifo-cli -- diff          # what the journal changed, with its evidence
 cargo run -p ekifo-cli -- serve         # the same in a browser, read only
 ```

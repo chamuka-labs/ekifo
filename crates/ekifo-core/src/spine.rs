@@ -36,6 +36,9 @@ pub struct Link {
     pub redacted: bool,
     /// Retracted by the time of the view, so what was derived from it has lost its ground.
     pub retracted: bool,
+    /// Worked out from a claim that no longer stands, directly or further down.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub input_changed: bool,
     pub derivation_rule: Option<String>,
     pub derivation_inputs: Vec<String>,
     /// The event that registered the claim's source.
@@ -51,6 +54,9 @@ pub struct Spine {
     pub lens: Lens,
     pub resolution: Resolution,
     pub claims: Vec<Link>,
+    /// For an unknown value, the claims that were withdrawn. Empty when none ever was.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub withdrawn: Vec<Link>,
     /// The conflict decision in effect, when there is one.
     pub decided_by: Option<Evidence>,
     /// The policy that set the clock skew and freshness limits.
@@ -65,6 +71,10 @@ pub fn spine(view: &View, entity_id: &str, property: &str, lens: Lens) -> Spine 
     let roots = answer.evidence.iter().filter_map(|event| event.assertion());
     let (claims, truncated) = trace(view, roots.map(|a| a.assertion_id.as_str()));
     let entity_id = view.canonical(entity_id);
+    let withdrawn = match answer.resolution.value {
+        ValueAxis::Unknown => withdrawn(view, entity_id, property, lens),
+        _ => Vec::new(),
+    };
     Spine {
         entity_id: entity_id.to_owned(),
         entity_name: view.name(entity_id).map(str::to_owned),
@@ -72,9 +82,86 @@ pub fn spine(view: &View, entity_id: &str, property: &str, lens: Lens) -> Spine 
         lens,
         resolution: answer.resolution,
         claims,
+        withdrawn,
         decided_by: answer.decided_by.map(Evidence::of),
         policy: view.policy_event().map(Evidence::of),
         truncated,
+    }
+}
+
+/// The retracted claims about one property, latest first.
+fn withdrawn(view: &View, entity_id: &str, property: &str, lens: Lens) -> Vec<Link> {
+    let events = view.world().events();
+    let mut links: Vec<Link> = events
+        .iter()
+        .enumerate()
+        .take_while(|(_, event)| event.seq <= view.at().known_at_seq)
+        .filter(|(_, event)| {
+            event.assertion().is_some_and(|a| {
+                Lens::of(a.epistemic_kind) == lens
+                    && matches!(&a.claim, Claim::Property { entity_id: subject, property: name, .. }
+                        if view.canonical(subject) == entity_id && name == property)
+            })
+        })
+        .filter(|(index, _)| view.is_retracted(*index))
+        .map(|(_, event)| link(view, event, 0, true))
+        .collect();
+    links.sort_by_key(|l| std::cmp::Reverse((l.evidence.valid_from_us, l.evidence.seq)));
+    links.truncate(MAX_LINKS);
+    links
+}
+
+/// Whether anything this claim was worked out from, however far down, no longer stands.
+pub(crate) fn has_changed_input(view: &View, event: &Event) -> bool {
+    let world = view.world();
+    let inputs_of = |event: &'_ Event| match event.assertion() {
+        Some(a) => a.derivation_inputs.clone(),
+        None => Vec::new(),
+    };
+    let mut queue = inputs_of(event);
+    let mut seen: HashSet<String> = queue.iter().cloned().collect();
+    while let Some(id) = queue.pop() {
+        let index = world.assertion_index(&id);
+        let index = index.expect("the reducer refuses unknown derivation inputs");
+        let input = &world.events()[index];
+        if !stands(view, index, input) {
+            return true;
+        }
+        let further = inputs_of(input);
+        queue.extend(further.into_iter().filter(|id| seen.insert(id.clone())));
+    }
+    false
+}
+
+/// An input stands while it is not retracted and its property still answers with it, undisputed. A
+/// later reading of the same value changes nothing that was worked out from the earlier one.
+fn stands(view: &View, index: usize, event: &Event) -> bool {
+    if view.is_retracted(index) {
+        return false;
+    }
+    let Some(assertion) = event.assertion() else {
+        return false;
+    };
+    let Claim::Property {
+        entity_id,
+        property,
+        unit,
+    } = &assertion.claim
+    else {
+        return true;
+    };
+    let answer = view.resolve(entity_id, property, Lens::of(assertion.epistemic_kind));
+    let is_used = answer.evidence.iter().any(|used| used.seq == event.seq);
+    match &answer.resolution.value {
+        ValueAxis::Conflict { .. } => false,
+        ValueAxis::Known {
+            value,
+            unit: held_unit,
+        } => {
+            let content = event.content.as_ref();
+            is_used || (held_unit == unit && content.and_then(|c| c.get("value")) == Some(value))
+        }
+        ValueAxis::Redacted | ValueAxis::Unknown => is_used,
     }
 }
 
@@ -132,6 +219,7 @@ fn link(view: &View, event: &Event, depth: u32, retracted: bool) -> Link {
         unit,
         redacted: content.is_none(),
         retracted,
+        input_changed: has_changed_input(view, event),
         derivation_rule: assertion.and_then(|a| a.derivation_rule.clone()),
         derivation_inputs: assertion.map_or_else(Vec::new, |a| a.derivation_inputs.clone()),
         source: registration.map(|(event, _)| Evidence::of(event)),
