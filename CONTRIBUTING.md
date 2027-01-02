@@ -11,7 +11,8 @@ it, in the same pull request or before it.
 
 ## Flow
 
-1. Branch from `main`.
+1. Branch from `main`. In a fresh clone, run `./scripts/install-hooks.sh` once. The
+   hooks check commits, messages and pushes for personal data and keys.
 2. Make one focused change. Add or update tests with it.
 3. Run the checks that apply locally:
    - `cargo fmt --check`
@@ -47,8 +48,11 @@ Everything you commit is public and stays in history. Never include:
 Use generic placeholders such as `actor-a`, `host.example`, `192.0.2.10` (a
 documentation address) and synthetic fixtures.
 
-The hygiene check catches common patterns only. It cannot recognize a person's
-name, so read your own diff before you push.
+The hygiene check and `scripts/personal-data-scan.sh` catch common patterns only.
+They cannot recognize a person's name on their own. Put your own names, companies
+and places in `~/.config/ekifo/denylist` (one extended regex per line, outside the
+repository), and read your own diff before you push. No check knows a real amount
+of money from a made-up one, so make up every figure and name in test data.
 
 ## Licensing
 

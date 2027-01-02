@@ -1,0 +1,33 @@
+# Generic personal-data patterns for scripts/personal-data-scan.sh.
+# Plain lines are extended regexes that count as findings. Lines starting with "!" are benign
+# shapes removed from a line before the findings are matched. Lines starting with "%" are benign
+# only where a word starts, so `me@` is a placeholder and `jo.me@` is still an address.
+# Names of real people, companies, places and devices belong in the private list (the
+# PERSONAL_DENYLIST variable, or ~/.config/ekifo/denylist), never in this file: writing one here
+# would publish it.
+
+/Users/[A-Za-z]
+/home/[A-Za-z]
+[A-Za-z]:\\{1,2}Users\\{1,2}[A-Za-z]
+\.ts\.net
+-(MacBook|Mac-mini|iMac|Mac-Studio)[A-Za-z0-9-]*\.(local|lan)
+[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}
+\+[1-9][0-9]{0,2}[ -]?[0-9]{2,3}[ -]?[0-9]{3}[ -]?[0-9]{3,4}([^0-9]|$)
+# A Ugandan number written the local way: 07.., 03.. or 256.. with no plus.
+(^|[^0-9A-Za-z_.+/])(0|\+?256[ -]?)(7[0-9]|3[19])[0-9][ -]?[0-9]{3}[ -]?[0-9]{3}([^0-9A-Za-z_]|$)
+
+!/Users/(user|username|you|example|runner)([^A-Za-z0-9_-]|$)
+!/home/(user|username|you|example|runner)([^A-Za-z0-9_-]|$)
+!@(example\.(com|org|net)|users\.noreply\.github\.com)([^A-Za-z0-9_-]|$)
+# Reserved test domains.
+!@([A-Za-z0-9-]+\.)*(example|invalid|test)([^A-Za-z0-9.-]|$)
+%(noreply|no-reply|git|me|you|user|name|email)@[A-Za-z0-9.-]+
+!@anthropic\.com([^A-Za-z0-9_-]|$)
+!@[0-9]+x([^A-Za-z0-9_-]|$)
+!\+1[ -]?555[0-9 -]*
+!\+[0-9][0-9 -]*000[0-9 -]*
+# Made-up local numbers: a group of three zeros, or counting digits.
+!(0|\+?256[ -]?)(7[0-9]|3[19])[0-9][ -]?000[ -]?[0-9]{3}
+!(0|\+?256[ -]?)(7[0-9]|3[19])[0-9][ -]?[0-9]{3}[ -]?000
+!(0|\+?256[ -]?)(7[0-9]|3[19])[0-9]?[ -]?123[ -]?456[0-9]?
+!(0|\+?256[ -]?)712[ -]?345[ -]?678
