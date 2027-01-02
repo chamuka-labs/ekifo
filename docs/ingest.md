@@ -39,6 +39,11 @@ that arrives late for the first time and has no such outdated record looks
 current. Reusing the ID of a complete batch for other content is a
 `batch_conflict`.
 
+A batch is applied line by line, after the retractions that a complete batch causes. So a batch that
+moves or reverses relations under unchanged keys can be refused as `relation_cycle`, because an old
+edge still stands when a new one is checked. Put the target in a relation's `record_key`. A moved edge
+is then a missing record, which is retracted first.
+
 A retracted record stays retracted when the same revision is listed again. The
 result counts these as `still_retracted`. A new revision brings the record back.
 
