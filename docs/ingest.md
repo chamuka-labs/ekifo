@@ -31,13 +31,19 @@ Complete means complete for the whole source. A tool that exports several kinds
 of record separately needs one source for each. Entities are never removed, only
 the assertions about them.
 
-Every snapshot needs its own `batch_id`. A complete batch adds records but
-retracts nothing when it was applied before, or when its newest revision of some
-record is older than the one the world holds. Listing earlier revisions next to
-the newest one is fine. Send complete batches in order all the same: an old one
-that arrives late for the first time and has no such outdated record looks
-current. Reusing the ID of a complete batch for other content is a
-`batch_conflict`.
+Every snapshot needs its own `batch_id`. One that was applied before adds and retracts nothing.
+Reusing the ID of a complete batch for other content is a `batch_conflict`.
+
+A complete batch is refused as a whole in two cases
+([ADR-010](decisions/ADR-010-guarded-complete-snapshots.md)):
+
+| Code | When | What to do |
+| --- | --- | --- |
+| `stale_snapshot` | Its newest revision of some record is older than the one held | Export again |
+| `smaller_snapshot_needs_review` | The source would be left with fewer records | Check that they are really gone, then `ekifo ingest --allow-smaller` |
+
+Send complete batches in order all the same. An old one that is no smaller and lists no older revision
+looks current.
 
 A batch is applied line by line, after the retractions that a complete batch causes. So a batch that
 moves or reverses relations under unchanged keys can be refused as `relation_cycle`, because an old
@@ -51,9 +57,8 @@ result counts these as `still_retracted`. A new revision brings the record back.
 
 A device that is not the writer of a world sends it batches, never journal events
 ([ADR-009](decisions/ADR-009-one-writer-per-world.md)). Sending a batch again is safe. Whatever
-carries the batches has to send the complete batches of one source in the order they were made: an
-older one that arrives late can retract records it does not list. Where it cannot keep the order, send
-partial batches.
+carries the batches should send the complete batches of one source in the order they were made. A
+late one is usually refused, as above. Where the order cannot be kept, send partial batches.
 
 ## Drop folder
 
@@ -82,6 +87,7 @@ quarantined files is up to you.
 | `invalid_utf8`, `malformed_json`, `empty_batch` | Not NDJSON |
 | `unreadable`, `not_a_file` | The file could not be read |
 | `batch_mismatch`, `source_mismatch` | Records disagree about their batch or source |
+| `stale_snapshot`, `smaller_snapshot_needs_review` | A complete batch that is late or shrunken |
 | Others | The record breaks the contract, for example `schema_violation`, `content_hash_mismatch` or `unknown_entity` |
 
 The secret check also covers `ekifo ingest`, `ekifo import`, the name given to

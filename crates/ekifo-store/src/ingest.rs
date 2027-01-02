@@ -1,4 +1,5 @@
-//! Appends a whole batch and, when it is complete, retracts what it no longer lists (ADR-007).
+//! Appends a whole batch and, when it is complete, retracts what it no longer lists (ADR-007). A late
+//! or shrunken complete batch is not taken on its word (ADR-010).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -29,8 +30,6 @@ pub enum Absence {
     Applied,
     /// This complete batch was applied before. The world may have moved on since.
     AlreadyApplied,
-    /// The batch lists older revisions than the world holds, so it cannot say what is gone now.
-    Outdated,
 }
 
 /// What ingesting one batch did.
@@ -47,13 +46,27 @@ pub struct Ingested {
 
 impl Store {
     /// Appends a batch in one transaction. Either all of it is accepted or nothing is written.
+    ///
+    /// A complete batch is refused when it is older than the world (`stale_snapshot`) or would leave
+    /// its source with fewer records (`smaller_snapshot_needs_review`).
     pub fn ingest(&mut self, batch: &Batch, now_us: i64) -> Result<Ingested> {
+        self.ingest_with(batch, now_us, false)
+    }
+
+    /// [`Store::ingest`] for a batch a person has looked at and found rightly smaller. A stale batch is
+    /// refused all the same.
+    pub fn ingest_smaller(&mut self, batch: &Batch, now_us: i64) -> Result<Ingested> {
+        self.ingest_with(batch, now_us, true)
+    }
+
+    fn ingest_with(&mut self, batch: &Batch, now_us: i64, may_shrink: bool) -> Result<Ingested> {
         let origin_id = self.origin_id.clone();
         self.write(|tx, world| {
             let writer = Writer {
                 tx,
                 origin_id: &origin_id,
                 now_us,
+                may_shrink,
             };
             writer.ingest(world, batch)
         })
@@ -64,12 +77,16 @@ struct Writer<'a> {
     tx: &'a Transaction<'a>,
     origin_id: &'a str,
     now_us: i64,
+    may_shrink: bool,
 }
 
 impl Writer<'_> {
     fn ingest(&self, world: &mut World, batch: &Batch) -> Result<Ingested> {
         // Judged against the world as it was before this batch.
         let absence = self.absence(world, batch)?;
+        if absence == Absence::Applied && !self.may_shrink && shrinks(world, batch) {
+            return Err(Refusal::whole("smaller_snapshot_needs_review").into());
+        }
         // Retracted first, because a relation that is gone can exclude the one that replaces it.
         let missing = match absence {
             Absence::Applied => missing_assertions(world, batch),
@@ -130,7 +147,7 @@ impl Writer<'_> {
             [key[0], key[1], &digest],
         )?;
         if is_outdated(world, batch) {
-            return Ok(Absence::Outdated);
+            return Err(Refusal::whole("stale_snapshot").into());
         }
         Ok(Absence::Applied)
     }
@@ -168,6 +185,28 @@ fn is_outdated(world: &World, batch: &Batch) -> bool {
         let recorded = world.latest_revision(record);
         recorded.is_some_and(|latest| latest > record.record_rev)
     })
+}
+
+/// Whether applying a complete batch would leave its source with fewer records than it has now.
+fn shrinks(world: &World, batch: &Batch) -> bool {
+    let standing: HashSet<(&str, i64)> = world
+        .standing_assertions(&batch.source_id)
+        .map(|(record, _)| (record.record_key.as_str(), record.record_part))
+        .collect();
+    // What stands afterwards: the claims listed, less those that stay retracted.
+    let listed: HashSet<(&str, i64)> = batch
+        .drafts
+        .iter()
+        .filter(|draft| {
+            let id = draft
+                .structure
+                .get("assertion_id")
+                .and_then(|id| id.as_str());
+            id.is_some_and(|id| !world.is_retracted(id))
+        })
+        .map(|draft| (draft.record.record_key.as_str(), draft.record.record_part))
+        .collect();
+    listed.len() < standing.len()
 }
 
 /// Every standing revision of the records that `batch` lacks, oldest first.

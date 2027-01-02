@@ -145,6 +145,10 @@ pub enum Command {
         /// The source the batch must come from, such as src:probe.
         #[arg(long, value_name = "ID")]
         source: String,
+        /// Take a complete batch that has fewer records than before. Look at it first: what it does
+        /// not list is retracted.
+        #[arg(long)]
+        allow_smaller: bool,
         /// A batch file, or - for standard input.
         file: PathBuf,
     },

@@ -276,14 +276,27 @@ fn gen_12_a_task_snapshot_goes_through_harvest_and_ingest() {
     next["tasks"][0]["title"] = json!("Calibrate both probes");
     next["tasks"][0]["version"] = json!(9);
     next["tasks"][0]["updated_at"] = json!("2026-01-06T00:00:00Z");
-    publish(
-        dir,
-        "2.ndjson",
-        snapshot(&next.to_string(), "2026-01-06T01:00:00Z"),
-    );
+    let next = snapshot(&next.to_string(), "2026-01-06T01:00:00Z");
+    publish(dir, "2.ndjson", &next);
+    // A task is gone, so the drop folder does not take it on its word.
     let report = harvest(dir);
+    assert_eq!(report["ingested"], json!([]), "{report}");
+    assert!(
+        report["quarantined"]
+            .to_string()
+            .contains("smaller_snapshot_needs_review"),
+        "{report}"
+    );
+    fs::write(dir.join("reviewed.ndjson"), &next).unwrap();
+    let reviewed = [
+        "ingest",
+        "--source",
+        SOURCE,
+        "--allow-smaller",
+        "reviewed.ndjson",
+    ];
     // Its title, status, dependency and initiative.
-    assert_eq!(report["ingested"][0]["retracted"], 4, "{report}");
+    assert_eq!(common::json(dir, &reviewed)["retracted"], 4);
     assert_eq!(
         current(dir, &calibrate, "intent.status"),
         known(json!("todo"))
