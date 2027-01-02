@@ -2,6 +2,7 @@
 //! The `ekifo` command.
 
 mod args;
+mod hand;
 mod harvest;
 mod render;
 mod scenario;
@@ -21,6 +22,7 @@ use ekifo_core::{
 };
 use ekifo_server::Server;
 use ekifo_store::{Manifest, Scope, Store, parse_events};
+use hand::Entry;
 use serde::Serialize;
 use serde_json::json;
 
@@ -54,6 +56,51 @@ fn run(args: &Args) -> Outcome {
     let db = &args.db;
     match &args.command {
         Command::Init { demo, name } => init(args, *demo, name.as_deref()),
+        Command::Add {
+            kind,
+            name,
+            description,
+        } => hand::run(
+            args,
+            &Entry::Add {
+                kind,
+                name,
+                description: description.as_deref(),
+            },
+        ),
+        Command::Set {
+            thing,
+            property,
+            value,
+            unit,
+            how,
+        } => hand::run(
+            args,
+            &Entry::Set {
+                thing,
+                property,
+                value,
+                unit: unit.as_deref(),
+                epistemic_kind: &how.known,
+            },
+        ),
+        Command::Link {
+            subject,
+            predicate,
+            object,
+            how,
+        } => hand::run(
+            args,
+            &Entry::Link {
+                subject,
+                predicate,
+                object,
+                epistemic_kind: &how.known,
+            },
+        ),
+        Command::Retract { assertion, reason } => {
+            hand::run(args, &Entry::Retract { assertion, reason })
+        }
         Command::World { entity, depth, at } => {
             let store = Store::open(db)?;
             let at = coordinates(store.world(), at)?;
