@@ -109,6 +109,7 @@ ekifo ingest --source src:probe readings.ndjson
 ekifo harvest .ekifo/drop
 ```
 
+[docs/ekigere.md](docs/ekigere.md) describes what arrives from the Ekigere field recorder.
 [docs/ingest.md](docs/ingest.md) describes batches, what a missing record means, the drop folder and
 the mappers for task snapshots and run manifests.
 
