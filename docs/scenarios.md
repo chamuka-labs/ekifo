@@ -69,7 +69,20 @@ Scenarios stay in the world database. `export` does not include them.
 
 `ekifo evidence <entity> <property>` shows an answer with every claim behind it. It follows
 `derivation_inputs` back to claims that were not derived, and marks those that were redacted or retracted.
-A list that was cut off says so.
+Each claim shows the date it is about. A list that was cut off says so.
+
+When the value is `unknown` because claims were withdrawn, they are listed under `withdrawn`. A value that
+was never given has no such list.
+
+## Estimates and their inputs
+
+Ekifo does not work out an area or a quantity from measurements. A producer sends it as an `inferred` claim
+that names its inputs in `derivation_inputs`. When an input no longer stands, the claim is marked
+`an input has changed` and `radar` lists the value as `INPUT CHANGED`. The number is left as it was sent.
+
+An input stands while it is not retracted and its property still answers with it or with the same value,
+without a dispute. This follows the inputs of the inputs. The mark goes away when the producer sends the
+estimate again with inputs that stand.
 
 ## Findings
 

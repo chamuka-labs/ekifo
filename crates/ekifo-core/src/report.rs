@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 
 use crate::model::{Body, Claim, EpistemicKind, Event, Lens};
+use crate::spine::has_changed_input;
 use crate::view::{Answer, EdgeKey, Freshness, Resolution, SourceHealth, ValueAxis, View};
 
 pub(crate) const LENSES: [Lens; 4] = [
@@ -54,6 +55,8 @@ pub enum Signal {
     Conflict,
     Stale,
     Unreachable,
+    /// The value was worked out from a claim that no longer stands.
+    InputChanged,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -121,7 +124,8 @@ impl Diff {
     }
 }
 
-/// Lists every current property that is missing, disputed, stale or cut off from its source.
+/// Lists every current property that is missing, disputed, stale, cut off from its source or worked
+/// out from something that has since changed.
 pub fn radar(view: &View) -> Vec<RadarItem> {
     let policy = view.policy_event();
     let expected = expected_properties(view);
@@ -132,7 +136,10 @@ pub fn radar(view: &View) -> Vec<RadarItem> {
         .filter_map(|subject| {
             let (entity_id, property) = &subject;
             let answer = view.resolve(entity_id, property, Lens::Current);
-            let signals = signals(&answer.resolution, expected.contains(&subject));
+            let mut signals = signals(&answer.resolution, expected.contains(&subject));
+            if answer.evidence.iter().any(|e| has_changed_input(view, e)) {
+                signals.push(Signal::InputChanged);
+            }
             if signals.is_empty() {
                 return None;
             }
