@@ -8,11 +8,12 @@ only by a later record that supersedes it. Typo and link fixes are fine.
 | [001](ADR-001-identity-and-vocabulary.md) | Identity and vocabulary | Accepted |
 | [002](ADR-002-assertion-epistemics-and-resolution.md) | Assertion epistemics and resolution | Accepted |
 | [003](ADR-003-bitemporal-time-and-known-at.md) | Bitemporal time and known-at | Accepted |
-| [004](ADR-004-journal-envelope-idempotency-and-redaction.md) | Journal envelope, idempotency and redaction | Accepted |
+| [004](ADR-004-journal-envelope-idempotency-and-redaction.md) | Journal envelope, idempotency and redaction | Accepted, peer promise narrowed by 009 |
 | [005](ADR-005-tablet-ui-transport-and-security.md) | Tablet UI, transport and security | Accepted, packaging spike pending |
 | [006](ADR-006-scenarios-and-baseline-isolation.md) | Scenarios and baseline isolation | Accepted |
 | [007](ADR-007-adapter-ndjson-and-harvester-contract.md) | Adapter NDJSON and harvester contract | Accepted |
 | [008](ADR-008-oss-boundary-licensing-and-fixtures.md) | OSS boundary, licensing and fixtures | Accepted |
+| [009](ADR-009-one-writer-per-world.md) | One writer per world, and what peers exchange | Proposed |
 
 ## Shared terms
 

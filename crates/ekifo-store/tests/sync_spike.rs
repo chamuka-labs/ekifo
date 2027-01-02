@@ -1,17 +1,17 @@
 //! The sync spike of ADR-008: a report on whether two worlds could exchange journals. It ships no feature.
 //!
 //! `cargo test -p ekifo-store --test sync_spike -- --nocapture` prints the report.
-//! Findings are in `docs/sync-spike.md`.
+//! Findings are in `docs/sync-spike.md`. ADR-009 answers them by not merging journals.
 
 mod common;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use common::{START_US, Scratch, draft, entity, note, register, space};
-use ekifo_core::{At, Claim, Draft, Event, Lens, Resolution, View, World, canonical::sha256};
+use common::{START_US, Scratch, differences, draft, entity, note, register, space, state};
+use ekifo_core::{Draft, Event, World, canonical::sha256};
 use ekifo_store::{Store, parse_events};
-use serde_json::{Value, json};
+use serde_json::json;
 
 const SEGMENT_BYTES: usize = 64 * 1024;
 const BUNDLE_BYTES: usize = 512 * 1024;
@@ -21,12 +21,6 @@ const MINUTE_US: i64 = 60 * SECOND_US;
 /// When each peer's clock reads what it reads while accepting the other's events.
 const ACCEPT_US: i64 = START_US + 10 * MINUTE_US;
 const NOTE: &str = "space.note";
-const LENSES: [Lens; 4] = [
-    Lens::Current,
-    Lens::Intended,
-    Lens::Predicted,
-    Lens::Simulated,
-];
 
 /// Three separate answers, because the first does not imply the others.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,53 +116,6 @@ fn accept(path: PathBuf, world: &World, incoming: Vec<Event>) -> ekifo_store::Re
         events.push(event);
     }
     Store::create_with(&path, "replica", events)
-}
-
-type State = BTreeMap<&'static str, Value>;
-
-fn subjects_of<'w>(view: &View<'w>) -> BTreeSet<(&'w str, &'w str)> {
-    let claims = view.world().events().iter().filter_map(Event::assertion);
-    claims
-        .filter_map(|assertion| match &assertion.claim {
-            Claim::Property {
-                entity_id,
-                property,
-                ..
-            } => Some((entity_id.as_str(), property.as_str())),
-            Claim::Relation { .. } => None,
-        })
-        .collect()
-}
-
-/// Every answer and relation a world gives at one instant, without local positions.
-fn state(world: &World, at_us: i64) -> State {
-    let view = world.view(At {
-        valid_at_us: at_us,
-        known_at_seq: world.head(),
-        evaluated_at_us: at_us,
-    });
-    let subjects = subjects_of(&view);
-    let resolutions: Vec<_> = subjects
-        .iter()
-        .flat_map(|(entity_id, property)| {
-            LENSES.map(|lens| view.resolve(entity_id, property, lens).resolution)
-        })
-        .collect();
-    let part = |read: fn(&Resolution) -> Value| resolutions.iter().map(read).collect();
-    let edges = LENSES.map(|lens| view.edges(lens).into_keys().collect::<Vec<_>>());
-    BTreeMap::from([
-        ("subjects", json!(subjects)),
-        ("value", part(|r| json!(r.value))),
-        ("freshness", part(|r| json!(r.freshness))),
-        ("source_health", part(|r| json!(r.source_health))),
-        ("epistemic_kind", part(|r| json!(r.epistemic_kind))),
-        ("relations", json!(edges)),
-    ])
-}
-
-fn differences(a: &State, b: &State) -> Vec<&'static str> {
-    let parts = a.keys().copied();
-    parts.filter(|part| a[part] != b[part]).collect()
 }
 
 /// Two worlds with the same first events, each about to become the single writer of its own stream.
@@ -375,7 +322,7 @@ fn a_gap_in_origin_seq_arrives_and_is_refused() {
 
 /// Everything is accepted on both sides and the worlds still answer differently.
 ///
-/// These are open problems for a real sync feature. A case that starts to converge should fail here, so
+/// This is why journals are not merged (ADR-009). A case that starts to converge should fail here, so
 /// that the findings in `docs/sync-spike.md` get updated.
 #[test]
 fn accepted_events_do_not_always_converge() {

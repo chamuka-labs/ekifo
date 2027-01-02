@@ -1,10 +1,11 @@
 //! Helpers shared by the store tests.
 #![allow(dead_code)]
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use ekifo_core::{Draft, Event, RecordId};
+use ekifo_core::{At, Claim, Draft, Event, Lens, RecordId, Resolution, View, World};
 use ekifo_store::{Error, Store};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -144,4 +145,58 @@ pub fn raw_bytes(path: &Path) -> Vec<u8> {
 
 pub fn holds(bytes: &[u8], needle: &str) -> bool {
     bytes.windows(needle.len()).any(|w| w == needle.as_bytes())
+}
+
+const LENSES: [Lens; 4] = [
+    Lens::Current,
+    Lens::Intended,
+    Lens::Predicted,
+    Lens::Simulated,
+];
+
+pub type State = BTreeMap<&'static str, Value>;
+
+fn subjects_of<'w>(view: &View<'w>) -> BTreeSet<(&'w str, &'w str)> {
+    let claims = view.world().events().iter().filter_map(Event::assertion);
+    claims
+        .filter_map(|assertion| match &assertion.claim {
+            Claim::Property {
+                entity_id,
+                property,
+                ..
+            } => Some((entity_id.as_str(), property.as_str())),
+            Claim::Relation { .. } => None,
+        })
+        .collect()
+}
+
+/// Every answer and relation a world gives at one instant, without local positions.
+pub fn state(world: &World, at_us: i64) -> State {
+    let view = world.view(At {
+        valid_at_us: at_us,
+        known_at_seq: world.head(),
+        evaluated_at_us: at_us,
+    });
+    let subjects = subjects_of(&view);
+    let resolutions: Vec<_> = subjects
+        .iter()
+        .flat_map(|(entity_id, property)| {
+            LENSES.map(|lens| view.resolve(entity_id, property, lens).resolution)
+        })
+        .collect();
+    let part = |read: fn(&Resolution) -> Value| resolutions.iter().map(read).collect();
+    let edges = LENSES.map(|lens| view.edges(lens).into_keys().collect::<Vec<_>>());
+    BTreeMap::from([
+        ("subjects", json!(subjects)),
+        ("value", part(|r| json!(r.value))),
+        ("freshness", part(|r| json!(r.freshness))),
+        ("source_health", part(|r| json!(r.source_health))),
+        ("epistemic_kind", part(|r| json!(r.epistemic_kind))),
+        ("relations", json!(edges)),
+    ])
+}
+
+pub fn differences(a: &State, b: &State) -> Vec<&'static str> {
+    let parts = a.keys().copied();
+    parts.filter(|part| a[part] != b[part]).collect()
 }

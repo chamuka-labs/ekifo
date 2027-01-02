@@ -12,4 +12,5 @@
 | A scenario can assume property values, not relations | The graph rules are checked in SQL against the live projections, which a scenario must not touch | 2027-01-01 | crates/ekifo-core/src/scenario.rs (`ScenarioSpec`) |
 | A bundle does not carry scenarios | The bundle format is frozen at v0 and covers the journal only | 2027-01-01 | crates/ekifo-store/src/scenario.rs |
 | A scenario replays its baseline on every run | Same cost as opening a world. Share the snapshot once opening has one | 2027-01-01 | crates/ekifo-core/src/scenario.rs (`Scratch::new`) |
-| Peers that hold the same events can answer differently after concurrent decisions or policies, and when acceptance times differ | Needs a new decision record before any sync feature | 2027-01-01 | docs/sync-spike.md |
+| A complete batch that arrives late, after a newer one, can retract records the newer one added | A batch does not say which came first. Needs a contract change | 2027-01-02 | crates/ekifo-store/src/ingest.rs (`is_outdated`) |
+| No command records a conflict decision or a policy | They are made through the store library | 2027-01-02 | crates/ekifo-cli/src/args.rs (`Command`) |

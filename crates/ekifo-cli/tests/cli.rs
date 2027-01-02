@@ -133,6 +133,26 @@ fn a_world_moves_through_a_bundle_unchanged() {
 }
 
 #[test]
+fn a_held_copy_is_only_replaced_by_a_journal_that_continues_it() {
+    let dir = demo();
+    let here = dir.path();
+    text(here, &["export", "older.ndjson"]);
+    text(here, &["--db", "held.db", "import", "older.ndjson"]);
+    text(here, &["add", "physical.space", "Store room"]);
+    text(here, &["export", "newer.ndjson"]);
+
+    let take = ["--db", "next.db", "import", "newer.ndjson", "--continues"];
+    text(here, &[&take[..], &["held.db"]].concat());
+
+    // The held copy is written to, so the writer's next journal no longer continues it.
+    text(here, &["--db", "held.db", "add", "physical.space", "Shed"]);
+    let refuse = ["--db", "no.db", "import", "newer.ndjson", "--continues"];
+    let refused = refusal(here, &[&refuse[..], &["held.db"]].concat());
+    assert!(refused.contains("does not continue"), "{refused}");
+    assert!(!here.join("no.db").exists());
+}
+
+#[test]
 fn a_scoped_export_says_what_it_leaves_out() {
     let dir = demo();
     let here = dir.path();

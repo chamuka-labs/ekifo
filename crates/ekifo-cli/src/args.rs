@@ -136,6 +136,9 @@ pub enum Command {
     Import {
         /// A bundle file, or - for standard input.
         file: PathBuf,
+        /// A copy you already hold. Refuse a bundle that lacks any of its events.
+        #[arg(long, value_name = "DB")]
+        continues: Option<PathBuf>,
     },
     /// Append a batch of NDJSON candidates. The whole batch is accepted or refused.
     Ingest {

@@ -243,6 +243,25 @@ impl Store {
         Ok(bundle::write(&self.name, &events, self.omitted.clone()))
     }
 
+    /// Refuses a bundle that does not continue this world: one that lacks an event held here, or has
+    /// another in its place. A held copy is only replaced by a journal that passes (ADR-009).
+    pub fn continued_by(&mut self, bundle: &str) -> Result<()> {
+        self.refresh()?;
+        let newer = bundle::read(bundle)?.events;
+        let holds = |held: &Event| {
+            let at = newer.binary_search_by_key(&held.seq, |event| event.seq);
+            at.is_ok_and(|at| same_event(held, &newer[at]))
+        };
+        match self.world.events().iter().find(|held| !holds(held)) {
+            None => Ok(()),
+            Some(held) => Err(Error::Unusable(format!(
+                "the bundle does not continue this world, which differs from seq {}. \
+                 It is older, or the two were written to apart",
+                held.seq
+            ))),
+        }
+    }
+
     /// The part of the journal that `scope` needs, as a deterministic bundle that can be restored.
     ///
     /// Events keep their IDs, positions and digests. An empty scope exports everything.
@@ -295,6 +314,12 @@ impl Store {
         }
         result
     }
+}
+
+/// Whether two events are the same entry of one journal. Content may differ only by a redaction, which
+/// keeps the digest.
+fn same_event(a: &Event, b: &Event) -> bool {
+    (&a.event_id, &a.content_hash, a.ingested_us) == (&b.event_id, &b.content_hash, b.ingested_us)
 }
 
 /// Replays the journal, together with what a scoped copy says it lacks.
