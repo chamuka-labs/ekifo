@@ -250,3 +250,70 @@ fn serve_takes_no_address_and_needs_a_world() {
         assert!(refusal(dir.path(), &["serve", option, "1"]).contains("unexpected argument"));
     }
 }
+
+const SCENARIO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/scenario.json");
+const NODE: &str = "01ba60d3-3800-7179-8324-169b915b3f38";
+
+#[test]
+fn a_scenario_can_be_recorded_listed_and_run_again() {
+    let dir = demo();
+    let dir = dir.path();
+    let journal = text(dir, &["export", "-"]);
+    let created = json(dir, &["scenario", "create", SCENARIO]);
+    assert_eq!(created["reproduced"], true);
+    assert_eq!(created["outcome"]["energy"]["known_mj"], 149_400_000);
+    assert_eq!(created["outcome"]["energy"]["complete"], false);
+    let id = created["scenario"]["scenario_id"].as_str().unwrap();
+    let listed = json(dir, &["scenario", "list"]);
+    assert_eq!(listed["scenarios"][0], created["scenario"]);
+    assert_eq!(json(dir, &["scenario", "show", id]), created);
+    assert_eq!(text(dir, &["export", "-"]), journal);
+
+    let shown = text(dir, &["scenario", "show", id]);
+    for expected in [
+        "149400000 mJ, only the loads with a known power",
+        "run.mean_power is unknown",
+        "as:run1-power",
+        "MISSING",
+    ] {
+        assert!(shown.contains(expected), "{expected} in {shown}");
+    }
+    assert!(refusal(dir, &["scenario", "show", ROOM]).contains("there is no scenario"));
+}
+
+#[test]
+fn a_gap_cannot_drive_the_terminal_with_names_from_the_scenario_file() {
+    let dir = demo();
+    let dir = dir.path();
+    // A load without a known power is never simulated, so the schema does not check these names.
+    let spec = serde_json::json!({
+        "name": "Hostile names",
+        "energy": [{
+            "entity_id": NODE,
+            "power_property": "power\u{1b}[31m",
+            "energy_property": "energy\u{1b}[2J",
+            "duration_s": 1,
+        }],
+    });
+    let file = dir.join("hostile.json");
+    std::fs::write(&file, spec.to_string()).unwrap();
+    let shown = text(dir, &["scenario", "create", file.to_str().unwrap()]);
+    assert!(shown.contains("GAP  energy\u{fffd}[2J"), "{shown}");
+    assert!(shown.contains("power\u{fffd}[31m is unknown"), "{shown}");
+    assert!(!shown.contains('\u{1b}'), "{shown}");
+}
+
+#[test]
+fn evidence_and_compare_cite_both_sides_of_a_dispute() {
+    let dir = demo();
+    let dir = dir.path();
+    let spine = &json(dir, &["evidence", NODE, "node.state"])["spine"];
+    assert_eq!(spine["resolution"]["value"]["status"], "Conflict");
+    assert_eq!(spine["claims"].as_array().unwrap().len(), 2);
+    let compared = text(dir, &["compare"]);
+    for expected in ["UNDECIDED", "as:node-state-plan", "as:node-state-operator"] {
+        assert!(compared.contains(expected), "{expected} in {compared}");
+    }
+    assert!(refusal(dir, &["compare", "--lens", "current"]).contains("with itself"));
+    assert!(refusal(dir, &["evidence", "nobody", "node.state"]).contains("not known"));
+}

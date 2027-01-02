@@ -4,6 +4,7 @@
 mod args;
 mod harvest;
 mod render;
+mod scenario;
 
 use std::error::Error;
 use std::fs::{self, File, OpenOptions};
@@ -15,7 +16,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use args::{Args, Command, Coordinates, DiffRange};
 use clap::Parser;
 use ekifo_core::{
-    Asked, AskedRange, At, Batch, Lens, Limits, MAX_BATCH_BYTES, Refusal, World, diff, radar,
+    Asked, AskedRange, At, Batch, Lens, Limits, MAX_BATCH_BYTES, Refusal, World, compare, diff,
+    radar, spine,
 };
 use ekifo_server::Server;
 use ekifo_store::{Manifest, Scope, Store, parse_events};
@@ -76,6 +78,30 @@ fn run(args: &Args) -> Outcome {
             let json = json!({ "from": before, "to": after, "changes": changes });
             show(args, &json, || render::diff(before, after, &changes))
         }
+        Command::Evidence {
+            entity,
+            property,
+            lens,
+            at,
+        } => {
+            let store = Store::open(db)?;
+            let at = coordinates(store.world(), at)?;
+            let view = store.world().view(at);
+            if !view.knows(entity) {
+                return Err(unknown_entity(entity, at));
+            }
+            let spine = spine(&view, entity, property, *lens);
+            let json = json!({ "at": at, "spine": spine });
+            show(args, &json, || render::spine(at, &spine))
+        }
+        Command::Compare { lens, at } => {
+            let store = Store::open(db)?;
+            let at = coordinates(store.world(), at)?;
+            let found = compare(&store.world().view(at), *lens);
+            let json = json!({ "at": at, "comparison": found });
+            show(args, &json, || render::comparison(at, &found))
+        }
+        Command::Scenario { action } => scenario::run(args, action),
         Command::Replay => {
             let replayed = Store::open(db)?.replay()?;
             let json = json!({
@@ -216,9 +242,13 @@ fn neighborhood(args: &Args, store: &Store, at: At, entity: &str, depth: u32) ->
     let view = store.world().view(at);
     let found = view
         .neighborhood(entity, Lens::Current, Limits::hops(depth))
-        .ok_or_else(|| format!("entity {entity} is not known at seq {}", at.known_at_seq))?;
+        .ok_or_else(|| unknown_entity(entity, at))?;
     let json = json!({ "at": at, "neighborhood": found });
     show(args, &json, || render::neighborhood(at, &found))
+}
+
+fn unknown_entity(entity: &str, at: At) -> Box<dyn Error> {
+    format!("entity {entity} is not known at seq {}", at.known_at_seq).into()
 }
 
 /// Without explicit coordinates a query is about now, with everything known.

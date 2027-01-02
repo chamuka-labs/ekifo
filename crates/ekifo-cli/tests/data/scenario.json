@@ -1,0 +1,25 @@
+{
+  "name": "Both runs for one hour, with the node switched off",
+  "assume": [
+    {
+      "entity_id": "01ba60d3-3800-7179-8324-169b915b3f38",
+      "property": "node.state",
+      "value": "offline",
+      "unit": null
+    }
+  ],
+  "energy": [
+    {
+      "entity_id": "01ba60d3-3800-787c-8cd8-70993fe353eb",
+      "power_property": "run.mean_power",
+      "energy_property": "run.energy",
+      "duration_s": 3600
+    },
+    {
+      "entity_id": "01ba60d3-3800-7df1-81b4-fcf27b77fa90",
+      "power_property": "run.mean_power",
+      "energy_property": "run.energy",
+      "duration_s": 3600
+    }
+  ]
+}

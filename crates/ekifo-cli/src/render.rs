@@ -3,10 +3,11 @@
 use std::path::Path;
 
 use ekifo_core::{
-    At, Diff, EpistemicKind, Evidence, Freshness, Lens, Neighborhood, RadarItem, RelationChange,
-    Resolution, Signal, SourceHealth, ValueAxis, View, canonical::to_canonical,
+    At, Cause, Comparison, ComparisonRow, Diff, EpistemicKind, Evidence, Finding, Freshness, Lens,
+    Link, Neighborhood, Outcome, RadarItem, RelationChange, Resolution, Signal, SourceHealth,
+    Spine, ValueAxis, View, canonical::to_canonical,
 };
-use ekifo_store::{Absence, Ingested, Manifest, Replayed, Store};
+use ekifo_store::{Absence, Ingested, Manifest, Replayed, SavedScenario, Store};
 use serde_json::{Value, json};
 
 use crate::harvest::{Harvested, UNSAFE_NAME};
@@ -262,6 +263,158 @@ pub fn diff(before: At, after: At, changes: &Diff) -> String {
     out
 }
 
+pub fn spine(at: At, spine: &Spine) -> String {
+    let mut out = format!(
+        "{}\n\n{} {}{}\n    entity {}\n{}",
+        coordinates(at),
+        label(spine.entity_name.as_deref()),
+        spine.property,
+        lens(spine.lens),
+        spine.entity_id,
+        axes(&spine.resolution),
+    );
+    out += &claims(&spine.claims);
+    if let Some(decision) = &spine.decided_by {
+        out += "    decided by\n";
+        out += &evidence(std::slice::from_ref(decision));
+    }
+    if spine.truncated {
+        out += "    Truncated: there are more claims behind this.\n";
+    }
+    out
+}
+
+/// Claims indented by how many derivations lie between them and the answer.
+fn claims(links: &[Link]) -> String {
+    links.iter().map(claim).collect()
+}
+
+fn claim(link: &Link) -> String {
+    let indent = "  ".repeat(link.depth as usize);
+    let claimed = match (&link.relation, &link.value) {
+        (Some(r), _) => format!("{} {} {}", r.subject_id, r.predicate, r.object_id),
+        (None, Some(value)) => measured(value, link.unit.as_deref()),
+        (None, None) => String::new(),
+    };
+    let redacted = if link.redacted { "redacted" } else { "" };
+    let rule = link.derivation_rule.as_deref().map(clean);
+    let rule = rule.map(|rule| format!(" by {rule}")).unwrap_or_default();
+    let retracted = if link.retracted { ", retracted" } else { "" };
+    let kind = link.evidence.epistemic_kind;
+    let kind = kind.map_or("", EpistemicKind::as_str);
+    let parts = [kind, &claimed, redacted].into_iter();
+    let parts: Vec<&str> = parts.filter(|part| !part.is_empty()).collect();
+    format!(
+        "{indent}    {}{rule}{retracted}\n{indent}{}",
+        parts.join(" "),
+        evidence(std::slice::from_ref(&link.evidence))
+    )
+}
+
+pub fn comparison(at: At, found: &Comparison) -> String {
+    format!("{}\n{}", coordinates(at), findings(found))
+}
+
+fn findings(found: &Comparison) -> String {
+    let proposed = found.lens.as_str();
+    let mut out = format!(
+        "{} {proposed} or expected values compared with the present\n",
+        found.values.len()
+    );
+    for row in &found.values {
+        out += &format!(
+            "\n{}  {} {}: now {}, {proposed} {}\n{}",
+            finding(row.finding),
+            label(row.current.entity_name.as_deref()),
+            row.current.property,
+            value(&row.current.resolution.value),
+            value(&row.proposed.resolution.value),
+            grounds(row),
+        );
+    }
+    for change in &found.relations_missing {
+        out += &relation('?', change);
+    }
+    out
+}
+
+/// The claims on both sides. When there are none, the policy that expects the value.
+fn grounds(row: &ComparisonRow) -> String {
+    let claims = claims(&row.current.claims) + &claims(&row.proposed.claims);
+    match &row.current.policy {
+        Some(policy) if claims.is_empty() => evidence(std::slice::from_ref(policy)),
+        _ => claims,
+    }
+}
+
+fn finding(finding: Finding) -> &'static str {
+    match finding {
+        Finding::Agrees => "AGREES",
+        Finding::Differs => "DIFFERS",
+        Finding::Missing => "MISSING",
+        Finding::Undecided => "UNDECIDED",
+    }
+}
+
+pub fn scenarios(saved: &[SavedScenario]) -> String {
+    let mut out = format!("{} scenarios\n", saved.len());
+    for saved in saved {
+        let scenario = &saved.scenario;
+        out += &format!(
+            "{}  seq {}  {}\n",
+            scenario.scenario_id,
+            scenario.anchors.known_at_seq,
+            clean(&scenario.spec.name)
+        );
+    }
+    out
+}
+
+pub fn scenario(saved: &SavedScenario, outcome: &Outcome) -> String {
+    let scenario = &saved.scenario;
+    let energy = &outcome.energy;
+    let reproduced = if saved.is_reproduced_by(outcome) {
+        "The result is the same as when it was recorded."
+    } else {
+        "The result differs from when it was recorded. An input may have been redacted since."
+    };
+    let mut out = format!(
+        "Scenario \"{}\" {}\nBaseline {}\n{reproduced}\n",
+        clean(&scenario.spec.name),
+        scenario.scenario_id,
+        coordinates(scenario.anchors.at()),
+    );
+    if !scenario.spec.energy.is_empty() {
+        let extent = if energy.complete {
+            "all loads"
+        } else {
+            "only the loads with a known power"
+        };
+        out += &format!("Energy {} mJ, {extent}\n", energy.known_mj);
+    }
+    for gap in &energy.gaps {
+        out += &format!(
+            "\nGAP  {} of {}: {} {}\n{}",
+            clean(&gap.energy_property),
+            clean(&gap.entity_id),
+            clean(&gap.power_property),
+            cause(gap.cause),
+            evidence(&gap.evidence)
+        );
+    }
+    out + "\n" + &findings(&outcome.comparison)
+}
+
+fn cause(cause: Cause) -> &'static str {
+    match cause {
+        Cause::Unknown => "is unknown",
+        Cause::Conflict => "is disputed",
+        Cause::Redacted => "is redacted",
+        Cause::WrongUnit => "is not in mW",
+        Cause::NotInteger => "is not a whole number of mW",
+    }
+}
+
 fn relation(sign: char, change: &RelationChange) -> String {
     format!(
         "\n{sign} {} {} {}{}\n{}",
@@ -377,6 +530,7 @@ fn time(micros: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ekifo_core::Relation;
 
     #[test]
     fn time_is_rfc_3339() {
@@ -391,5 +545,42 @@ mod tests {
     #[test]
     fn control_characters_never_reach_the_terminal() {
         assert_eq!(clean("a\u{1b}[31mb\n"), "a\u{fffd}[31mb\u{fffd}");
+    }
+
+    #[test]
+    fn a_relation_is_shown_and_not_taken_for_redacted_content() {
+        let evidence = Evidence {
+            seq: 1,
+            event_id: "event".into(),
+            event_type: "relation.added".into(),
+            source_id: "src:registry".into(),
+            content_hash: ekifo_core::canonical::sha256(b""),
+            assertion_id: Some("as:relation".into()),
+            epistemic_kind: Some(EpistemicKind::Reported),
+            valid_from_us: Some(0),
+        };
+        let mut link = Link {
+            depth: 1,
+            evidence,
+            record_key: "relation".into(),
+            record_rev: 1,
+            relation: Some(Relation {
+                subject_id: "room".into(),
+                predicate: "contains".into(),
+                object_id: "probe".into(),
+            }),
+            value: None,
+            unit: None,
+            redacted: false,
+            retracted: false,
+            derivation_rule: None,
+            derivation_inputs: Vec::new(),
+            source: None,
+        };
+        assert!(claim(&link).contains("reported room contains probe\n"));
+        link.redacted = true;
+        assert!(claim(&link).contains("reported room contains probe redacted\n"));
+        link.relation = None;
+        assert!(claim(&link).contains("reported redacted\n"));
     }
 }

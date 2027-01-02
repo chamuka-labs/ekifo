@@ -169,7 +169,7 @@ fn signals(resolution: &Resolution, is_expected: bool) -> Vec<Signal> {
 }
 
 pub(crate) fn expected_properties(view: &View) -> BTreeSet<(String, String)> {
-    let Some(Body::PolicyActivated(policy)) = view.policy_event().map(|event| &event.body) else {
+    let Some(policy) = view.policy() else {
         return BTreeSet::new();
     };
     let world = view.world();
@@ -309,7 +309,15 @@ fn side(answer: Answer) -> Side {
 }
 
 fn relations_missing_from(base: &View, other: &View, lens: Lens) -> Vec<RelationChange> {
-    let known = base.edges(lens);
+    relations_not_in(&base.edges(lens), other, lens)
+}
+
+/// The relations `other` holds in `lens` that are not among `known`.
+pub(crate) fn relations_not_in(
+    known: &BTreeMap<EdgeKey, Vec<&Event>>,
+    other: &View,
+    lens: Lens,
+) -> Vec<RelationChange> {
     let edges = other.edges(lens).into_iter();
     edges
         .filter(|(key, _)| !known.contains_key(key))

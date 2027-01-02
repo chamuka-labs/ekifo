@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
+use ekifo_core::Lens;
 
 const DEFAULT_DB: &str = ".ekifo/world.db";
 const MAX_HOPS: i64 = 6;
@@ -53,6 +54,31 @@ pub enum Command {
         #[command(flatten)]
         range: DiffRange,
     },
+    /// Show what one answer rests on, back to the claims that were not derived.
+    Evidence {
+        /// Entity ID.
+        entity: String,
+        /// Property, such as room.temperature.
+        property: String,
+        /// Kind of claim to ask for: current, intended, predicted or simulated.
+        #[arg(long, default_value = "current", value_parser = lens)]
+        lens: Lens,
+        #[command(flatten)]
+        at: Coordinates,
+    },
+    /// Compare plans, forecasts or simulations with the present, and list the gaps.
+    Compare {
+        /// Kind of claim to compare: intended, predicted or simulated.
+        #[arg(long, default_value = "intended", value_parser = forward_lens)]
+        lens: Lens,
+        #[command(flatten)]
+        at: Coordinates,
+    },
+    /// Ask what would follow from assumed values. The journal never changes.
+    Scenario {
+        #[command(subcommand)]
+        action: ScenarioAction,
+    },
     /// Replay the journal, check every digest and repair the projections if they differ.
     Replay,
     /// Write the journal, or the part about some entities, to a portable bundle.
@@ -84,6 +110,35 @@ pub enum Command {
     ///
     /// Accepted files are removed once their records are in the journal. Refused files move to _quarantine.
     Harvest { dir: PathBuf },
+}
+
+#[derive(Subcommand)]
+pub enum ScenarioAction {
+    /// Pin a scenario file to the baseline, run it and record it.
+    Create {
+        /// A JSON scenario file, or - for standard input.
+        file: PathBuf,
+        #[command(flatten)]
+        at: Coordinates,
+    },
+    /// List recorded scenarios.
+    List,
+    /// Run a recorded scenario again on its own baseline and show the result.
+    Show {
+        /// Scenario ID.
+        id: String,
+    },
+}
+
+fn lens(name: &str) -> Result<Lens, String> {
+    serde_json::from_value(name.into()).map_err(|_| format!("there is no lens {name}"))
+}
+
+fn forward_lens(name: &str) -> Result<Lens, String> {
+    match lens(name)? {
+        Lens::Current => Err("current cannot be compared with itself".into()),
+        forward => Ok(forward),
+    }
 }
 
 /// Coordinates of a historical query. Give all three or none.

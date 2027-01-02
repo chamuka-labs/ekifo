@@ -9,3 +9,7 @@
 | Which complete batches were applied is kept beside the journal, not in it. A restored bundle forgets it, so sending an old complete batch to the copy again can retract newer records unless it lists an outdated revision | The v0 journal has no event type for a batch. Needs a new record | 2026-12-31 | crates/ekifo-store/src/ingest.rs (`CREATE_LEDGER`) |
 | The server answers from one store behind a lock, and Radar and World are computed for the whole world before a page is cut | One person uses it at a time. Cache by journal position once worlds are large | 2027-01-01 | crates/ekifo-server/src/api.rs (`answer`) |
 | The web UI cannot search or filter entities | Not asked for. Needs a query parameter on the world endpoint | 2027-01-01 | crates/ekifo-server/src/api.rs (`world_page`) |
+| A scenario can assume property values, not relations | The graph rules are checked in SQL against the live projections, which a scenario must not touch | 2027-01-01 | crates/ekifo-core/src/scenario.rs (`ScenarioSpec`) |
+| A bundle does not carry scenarios | The bundle format is frozen at v0 and covers the journal only | 2027-01-01 | crates/ekifo-store/src/scenario.rs |
+| A scenario replays its baseline on every run | Same cost as opening a world. Share the snapshot once opening has one | 2027-01-01 | crates/ekifo-core/src/scenario.rs (`Scratch::new`) |
+| Peers that hold the same events can answer differently after concurrent decisions or policies, and when acceptance times differ | Needs a new decision record before any sync feature | 2027-01-01 | docs/sync-spike.md |
