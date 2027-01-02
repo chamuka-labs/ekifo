@@ -15,6 +15,7 @@ cargo run -p ekifo-cli -- serve         # the same in a browser, read only
 | Command | What it does |
 | --- | --- |
 | `init` | Creates a world. `--demo` fills it with synthetic data |
+| `add`, `set`, `link`, `retract` | Writes things down by hand, and withdraws mistakes |
 | `world` | Lists entities. `--entity <id> --depth <n>` explores around one |
 | `radar` | Lists what needs attention |
 | `serve` | Opens the world in a browser on this machine |
@@ -31,6 +32,23 @@ Every command takes `--db <file>` and `--json`. Queries are about the present un
 `--valid-at`, `--known-at` and `--evaluated-at` together
 ([ADR-003](docs/decisions/ADR-003-bitemporal-time-and-known-at.md)). The present is never earlier than
 the last event, because the demo journal is dated in 2030.
+
+### Write things down
+
+```
+ekifo init --name home
+ekifo add physical.space "Store room"
+ekifo add physical.device "Pump"
+ekifo link "Store room" contains "Pump"
+ekifo set "Pump" device.state broken --as observed
+ekifo set "Pump" device.state working --as intended
+ekifo compare
+```
+
+Each thing can be named by its ID, or by its name when only one thing has it. A claim is `reported`
+unless `--as` says otherwise, and a plan never counts as how things are. `set` and `link` print an
+assertion ID, which `retract` takes to withdraw a mistake. What you write enters the journal as the
+source `src:hand`, and nothing is overwritten.
 
 ### In the browser
 

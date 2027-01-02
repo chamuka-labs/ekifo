@@ -30,6 +30,45 @@ pub enum Command {
         #[arg(long)]
         name: Option<String>,
     },
+    /// Write down a new thing.
+    Add {
+        /// Kind, such as intent.item, physical.space or artifact.record.
+        kind: String,
+        name: String,
+        #[arg(long)]
+        description: Option<String>,
+    },
+    /// Write down what a property of a thing is.
+    Set {
+        /// Entity ID, or its name when only one thing has it.
+        thing: String,
+        /// Property, such as intent.status.
+        property: String,
+        /// Text, or JSON such as 21.5 or true.
+        value: String,
+        #[arg(long)]
+        unit: Option<String>,
+        #[command(flatten)]
+        how: How,
+    },
+    /// Write down how two things are related.
+    Link {
+        /// Entity ID or name.
+        subject: String,
+        /// Relation, such as part_of, depends_on or contains.
+        predicate: String,
+        /// Entity ID or name.
+        object: String,
+        #[command(flatten)]
+        how: How,
+    },
+    /// Withdraw one claim, such as a mistake. The one before it holds again.
+    Retract {
+        /// Assertion ID, as `set`, `link` and `evidence` print it.
+        assertion: String,
+        #[arg(long)]
+        reason: String,
+    },
     /// List what the world holds, or explore around one entity.
     World {
         /// Entity ID to explore from.
@@ -128,6 +167,15 @@ pub enum ScenarioAction {
         /// Scenario ID.
         id: String,
     },
+}
+
+/// How a claim written by hand is known.
+#[derive(clap::Args)]
+pub struct How {
+    /// How it is known. A plan or a forecast never counts as how things are.
+    #[arg(long = "as", value_name = "KIND", default_value = "reported",
+        value_parser = ["reported", "observed", "intended", "predicted"])]
+    pub known: String,
 }
 
 fn lens(name: &str) -> Result<Lens, String> {
