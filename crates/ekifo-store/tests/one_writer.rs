@@ -297,15 +297,14 @@ fn only_a_journal_that_continues_the_copy_may_replace_it() {
     assert!(apart.to_string().contains("does not continue"), "{apart}");
 }
 
+/// What ADR-010 cannot tell: an old snapshot that is no smaller and lists no older revision.
 #[test]
-fn an_older_complete_snapshot_that_arrives_late_takes_back_newer_records() {
+fn a_late_snapshot_that_looks_current_still_takes_back_newer_records() {
     let scratch = Scratch::new();
     let mut store = writer(&scratch, "writer.db");
     let registered = registration("src:a");
-    let first = said("src:a", 0, 1, "first room", 1);
-    let second = said("src:a", 1, 1, "second room", 2);
-    let older = snapshot("one", &[registered.clone(), first.clone()]);
-    let newer = snapshot("two", &[registered, first, second]);
+    let older = snapshot("one", &[registered.clone(), said("src:a", 0, 1, "then", 1)]);
+    let newer = snapshot("two", &[registered, said("src:a", 1, 1, "now", 2)]);
 
     store.ingest(&newer, START_US).unwrap();
     let late = store.ingest(&older, START_US + 1).unwrap();

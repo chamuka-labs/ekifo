@@ -168,7 +168,11 @@ fn run(args: &Args) -> Outcome {
             export(args, file, &scope)
         }
         Command::Import { file, continues } => import(args, file, continues.as_deref()),
-        Command::Ingest { source, file } => ingest(args, source, file),
+        Command::Ingest {
+            source,
+            allow_smaller,
+            file,
+        } => ingest(args, source, *allow_smaller, file),
         Command::Harvest { dir } => {
             let mut store = Store::open(db)?;
             let report = harvest::run(&mut store, dir, clock_us()?)?;
@@ -225,7 +229,7 @@ fn import(args: &Args, file: &Path, continues: Option<&Path>) -> Outcome {
     )
 }
 
-fn ingest(args: &Args, source: &str, file: &Path) -> Outcome {
+fn ingest(args: &Args, source: &str, allow_smaller: bool, file: &Path) -> Outcome {
     let mut store = Store::open(&args.db)?;
     let read = if file == Path::new(STANDARD_STREAM) {
         read_batch(io::stdin().lock())
@@ -237,7 +241,10 @@ fn ingest(args: &Args, source: &str, file: &Path) -> Outcome {
     if batch.source_id != source {
         return Err(ekifo_store::Error::from(Refusal::whole("source_mismatch")).into());
     }
-    let ingested = store.ingest(&batch, clock_us()?)?;
+    let ingested = match allow_smaller {
+        true => store.ingest_smaller(&batch, clock_us()?)?,
+        false => store.ingest(&batch, clock_us()?)?,
+    };
     show(args, &ingested, || render::ingested(&ingested))
 }
 

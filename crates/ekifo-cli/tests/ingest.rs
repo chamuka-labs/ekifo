@@ -90,7 +90,11 @@ fn gen_07_only_a_complete_batch_retracts_what_it_lacks() {
     }
 
     // Both revisions go. Retracting only the latest would bring "todo" back.
-    let complete = ingest(dir, "c.ndjson", &batch("three", "complete", &rest));
+    let three = batch("three", "complete", &rest);
+    fs::write(dir.join("c.ndjson"), &three).unwrap();
+    let held = refusal(dir, &["ingest", "--source", SOURCE, "c.ndjson"]);
+    assert_eq!(held, "error: refused: smaller_snapshot_needs_review\n");
+    let complete = ingest_smaller(dir, "c.ndjson", &three);
     assert_eq!(complete["retracted"], 2);
     assert_eq!(current(dir, &task(2), "intent.status"), ValueAxis::Unknown);
     assert_eq!(
@@ -113,7 +117,7 @@ fn gen_07_a_record_comes_back_with_a_new_revision() {
     let dir = world.path();
     let with = |rev| [setup(1), vec![status(1, rev, "todo")]].concat();
     ingest(dir, "a.ndjson", &batch("one", "complete", &with(1)));
-    ingest(dir, "a.ndjson", &batch("two", "complete", &setup(1)));
+    ingest_smaller(dir, "a.ndjson", &batch("two", "complete", &setup(1)));
     let unchanged = ingest(dir, "a.ndjson", &batch("three", "complete", &with(1)));
     assert_eq!(unchanged["still_retracted"], 1);
     assert_eq!(current(dir, &task(1), "intent.status"), ValueAxis::Unknown);
@@ -141,8 +145,9 @@ fn gen_07_an_old_complete_batch_retracts_nothing_new() {
     let replayed = ingest(dir, "a.ndjson", &old);
     assert_eq!(replayed["absence"], "already_applied");
     let late = [setup(1), vec![status(1, 1, "todo")]].concat();
-    let late = ingest(dir, "c.ndjson", &batch("late", "complete", &late));
-    assert_eq!(late["absence"], "outdated");
+    fs::write(dir.join("c.ndjson"), batch("late", "complete", &late)).unwrap();
+    let stale = refusal(dir, &["ingest", "--source", SOURCE, "c.ndjson"]);
+    assert_eq!(stale, "error: refused: stale_snapshot\n");
     assert_eq!(event_count(dir), before);
     assert_eq!(
         current(dir, &task(2), "intent.status"),
@@ -164,7 +169,7 @@ fn gen_07_a_batch_with_several_revisions_is_judged_by_its_newest() {
         (vec![1, 3, 4], "applied", 1),
         (vec![1, 4], "applied", 1),
         (vec![4, 1], "applied", 1),
-        (vec![1, 2], "outdated", 0),
+        (vec![1, 2], "stale_snapshot", 0),
     ] {
         let world = empty_world();
         let dir = world.path();
@@ -172,7 +177,14 @@ fn gen_07_a_batch_with_several_revisions_is_judged_by_its_newest() {
         ingest(dir, "a.ndjson", &batch("one", "complete", &first));
         let listed = revisions.iter().map(|rev| status(1, *rev, "doing"));
         let next = [setup(2), listed.collect()].concat();
-        let result = ingest(dir, "b.ndjson", &batch("two", "complete", &next));
+        let next = batch("two", "complete", &next);
+        if absence == "stale_snapshot" {
+            fs::write(dir.join("b.ndjson"), next).unwrap();
+            let refused = refusal(dir, &["ingest", "--source", SOURCE, "b.ndjson"]);
+            assert!(refused.contains(absence), "{revisions:?}: {refused}");
+            continue;
+        }
+        let result = ingest_smaller(dir, "b.ndjson", &next);
         assert_eq!(result["absence"], absence, "{revisions:?}");
         assert_eq!(result["retracted"], retracted, "{revisions:?}");
     }
@@ -194,7 +206,7 @@ fn gen_07_a_refused_complete_batch_retracts_nothing() {
 
     // The refused batch was not remembered, so its corrected form still counts.
     let fixed = [setup(1), vec![status(1, 2, "doing")]].concat();
-    let fixed = ingest(dir, "b.ndjson", &batch("two", "complete", &fixed));
+    let fixed = ingest_smaller(dir, "b.ndjson", &batch("two", "complete", &fixed));
     assert_eq!(fixed["retracted"], 1);
 }
 
@@ -254,7 +266,7 @@ fn absence_leaves_other_sources_alone() {
         &[setup(1), vec![status(1, 1, "todo")]].concat(),
     );
     ingest(dir, "a.ndjson", &input);
-    let emptied = ingest(dir, "b.ndjson", &batch("two", "complete", &setup(1)));
+    let emptied = ingest_smaller(dir, "b.ndjson", &batch("two", "complete", &setup(1)));
     assert_eq!(emptied["retracted"], 1);
     assert_eq!(event_count(dir), 45 + 4);
 }

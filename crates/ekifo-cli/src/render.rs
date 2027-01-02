@@ -62,7 +62,6 @@ pub fn ingested(ingested: &Ingested) -> String {
         Absence::AlreadyApplied => {
             "This complete batch was applied before, so missing records were kept\n"
         }
-        Absence::Outdated => "The batch is older than the world, so missing records were kept\n",
     };
     if ingested.retracted > 0 {
         out += &format!(

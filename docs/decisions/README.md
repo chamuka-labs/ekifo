@@ -13,7 +13,8 @@ only by a later record that supersedes it. Typo and link fixes are fine.
 | [006](ADR-006-scenarios-and-baseline-isolation.md) | Scenarios and baseline isolation | Accepted |
 | [007](ADR-007-adapter-ndjson-and-harvester-contract.md) | Adapter NDJSON and harvester contract | Accepted |
 | [008](ADR-008-oss-boundary-licensing-and-fixtures.md) | OSS boundary, licensing and fixtures | Accepted |
-| [009](ADR-009-one-writer-per-world.md) | One writer per world, and what peers exchange | Accepted |
+| [009](ADR-009-one-writer-per-world.md) | One writer per world, and what peers exchange | Accepted, late batches now guarded by 010 |
+| [010](ADR-010-guarded-complete-snapshots.md) | Late and shrunken snapshots | Accepted |
 
 ## Shared terms
 

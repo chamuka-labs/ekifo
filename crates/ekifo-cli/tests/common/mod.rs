@@ -82,6 +82,13 @@ pub fn ingest(dir: &Path, name: &str, batch: &str) -> Value {
     json(dir, &["ingest", "--source", SOURCE, name])
 }
 
+/// For a complete batch that rightly has fewer records than before.
+pub fn ingest_smaller(dir: &Path, name: &str, batch: &str) -> Value {
+    fs::write(dir.join(name), batch).unwrap();
+    let args = ["ingest", "--source", SOURCE, "--allow-smaller", name];
+    json(dir, &args)
+}
+
 pub fn task(n: u32) -> String {
     format!("00000000-0000-7000-8000-{n:012}")
 }
